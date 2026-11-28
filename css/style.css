@@ -223,11 +223,13 @@ body {
   background: radial-gradient(circle at 50% 15%, #131F37 0%, #0B1120 70%, #060A14 100%);
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 24px 24px 16px;
+  gap: 20px;
 }
 
 .auth-wrapper {
   display: flex;
+  margin: auto 0;
   background: var(--bg-card);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xl), 0 0 35px rgba(0, 0, 0, 0.6);
@@ -1264,19 +1266,87 @@ body {
   color: var(--orange-light);
 }
 
-/* Rodapé */
-.dashboard-footer {
-  margin-top: 48px;
-  border-top: 1px solid var(--border-color);
-  padding: 24px;
-  text-align: center;
-  font-size: 0.82rem;
+/* Rodapé Discreto da Aplicação (Suporte e Versão) */
+.app-footer {
+  margin-top: auto;
+  width: 100%;
+  border-top: 1px solid rgba(38, 53, 74, 0.65);
+  padding: 14px 24px;
+  font-size: 0.78rem;
   color: var(--text-muted);
-  background-color: var(--bg-navbar);
+  background-color: rgba(13, 21, 36, 0.75);
 }
 
-.dashboard-footer strong {
-  color: #FFFFFF;
+.app-footer-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+
+.app-footer-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-footer-links a {
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.app-footer-links a:hover,
+.app-footer-links a:focus-visible {
+  color: var(--blue-bright);
+  text-decoration: underline;
+  outline: none;
+}
+
+.app-footer-sep {
+  color: rgba(148, 163, 184, 0.35);
+  user-select: none;
+}
+
+.app-footer-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-footer-ecosystem {
+  color: rgba(148, 163, 184, 0.75);
+}
+
+.app-footer-version {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  color: var(--text-secondary);
+  font-size: 0.73rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.app-footer--auth {
+  margin-top: 0;
+  max-width: 1060px;
+  background-color: transparent;
+  border-top-color: rgba(38, 53, 74, 0.45);
+  padding: 12px 4px 0;
+}
+
+.app-footer--auth .app-footer-inner {
+  max-width: 100%;
 }
 
 /* ==========================================================================
@@ -1673,6 +1743,10 @@ body.modal-open {
     flex-direction: column;
     max-width: 580px;
     min-height: auto;
+  }
+
+  .app-footer--auth {
+    max-width: 580px;
   }
 
   .auth-banner {
@@ -2846,5 +2920,25 @@ body.modal-open {
 
   .modal-footer {
     padding: 14px 16px;
+  }
+
+  .app-footer {
+    padding: 14px 16px;
+  }
+
+  .app-footer--auth {
+    padding: 12px 4px 4px;
+  }
+
+  .app-footer-inner {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+  }
+
+  .app-footer-links,
+  .app-footer-meta {
+    justify-content: center;
   }
 }
