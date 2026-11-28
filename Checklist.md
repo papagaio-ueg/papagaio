@@ -88,3 +88,31 @@ Status do Projeto: 🟢 **Concluído e Atualizado**
 - [x] Teste em desktops (> 1200px)
 - [x] Teste de todos os fluxos de validação de formulário
 - [x] Finalização e entrega
+
+---
+
+## ⚡ Fase 7: Telemetria de Aplicações e Monitoramento de Infraestrutura (`dashboard.html`, `css/style.css` e `js/dashboard.js`)
+- [x] Navegação por abas de visualização no Header (Telemetria & Infra vs. Fluxo Kanban)
+- [x] Gráfico dinâmico de uso de Memória RAM e CPU com Chart.js (gradientes neon ciano e roxo no estilo Drivy)
+- [x] Filtro de tempo interativo:
+  - [x] Dia (Últimas 24 horas - amostragem hora a hora)
+  - [x] Semana (Últimos 7 dias)
+  - [x] Mês (Últimos 30 dias / 4 semanas)
+  - [x] Ano (Últimos 12 meses)
+- [x] Cálculo dinâmico e exibição de métricas essenciais por aplicação e período:
+  - [x] Máximo de CPU e Memória RAM
+  - [x] Mínimo de CPU e Memória RAM
+  - [x] Média de CPU e Memória RAM
+- [x] Seletor de aplicações monitoradas:
+  - [x] Todas as Aplicações (Visão Consolidada do Cluster)
+  - [x] Gaio Core API (FastAPI / Python)
+  - [x] PostgreSQL Database Cluster
+  - [x] Gaio Auth & SSO Service
+  - [x] Frontend Web Server (Node.js)
+  - [x] Worker Jobs & Celery Queue
+- [x] Painel de Hardware em Tempo Real inspirado no estilo Drivy:
+  - [x] Tacômetros circulares com agulhas neon e rotação dinâmica (CPU Atual e RAM Atual)
+  - [x] Indicador vertical de saúde do servidor (98% Saudável)
+  - [x] Termômetro de temperatura com indicador deslizante
+  - [x] Métricas de Uptime (99.98%), Requisições por segundo e Usuários online
+- [x] Tabela detalhada de serviços com barras de consumo instantâneo e botão de filtro rápido

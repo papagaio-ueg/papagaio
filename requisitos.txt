@@ -1,5 +1,7 @@
-Gráfico de uso de memória RAM / CPU de cada aplicação
-Numero de usuários
+Gráfico de uso de memória RAM / CPU de cada aplicação, ele possui filtro de tempo (o dia, a semana, o mes e o ano), e vai mostrar o maximo de memória / cpu usado, o minimo e a média.
+
+
+Numero de usuários, ele possui filtro de tempo (o dia, a semana, o mes e o ano), e vai mostrar o maximo de usuários, o minimo e a média
 Informação historica ( armazenar dados por dia/mes/ano)
 Uptime
 Requisições
