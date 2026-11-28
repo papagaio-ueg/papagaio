@@ -362,10 +362,34 @@
             <div class="dial-gauge-block">
               <div class="dial-circle-outer">
                 <svg class="dial-track-svg" viewBox="0 0 140 140">
-                  <circle class="dial-track-circle" cx="70" cy="70" r="54"></circle>
-                  <circle class="dial-value-arc" id="cpuDialArc" cx="70" cy="70" r="54" style="stroke-dashoffset: 195;"></circle>
+                  <!-- Graduações no Mostrador (Ticks analógicos estilo velocímetro) -->
+                  <g class="dial-ticks-group" stroke="rgba(255,255,255,0.18)" stroke-width="1.5">
+                    <!-- -120deg (0% início) -->
+                    <line x1="26.7" y1="95.0" x2="21.5" y2="98.0" />
+                    <!-- -90deg (12.5%) -->
+                    <line x1="20.0" y1="70.0" x2="14.0" y2="70.0" />
+                    <!-- -60deg (25%) -->
+                    <line x1="26.7" y1="45.0" x2="21.5" y2="42.0" />
+                    <!-- -30deg (37.5%) -->
+                    <line x1="45.0" y1="26.7" x2="42.0" y2="21.5" />
+                    <!-- 0deg (50% topo central) -->
+                    <line x1="70.0" y1="20.0" x2="70.0" y2="13.0" stroke="rgba(255,255,255,0.4)" stroke-width="2" />
+                    <!-- +30deg (62.5%) -->
+                    <line x1="95.0" y1="26.7" x2="98.0" y2="21.5" />
+                    <!-- +60deg (75%) -->
+                    <line x1="113.3" y1="45.0" x2="118.5" y2="42.0" />
+                    <!-- +90deg (87.5%) -->
+                    <line x1="120.0" y1="70.0" x2="126.0" y2="70.0" />
+                    <!-- +120deg (100% fim) -->
+                    <line x1="113.3" y1="95.0" x2="118.5" y2="98.0" stroke="#F87171" />
+                  </g>
+                  <!-- Trilha de fundo (240 graus de varredura, com abertura na base) -->
+                  <circle class="dial-track-circle" cx="70" cy="70" r="52" transform="rotate(150 70 70)" stroke-dasharray="217.8 108.9" stroke-linecap="round"></circle>
+                  <!-- Arco dinâmico iluminado proporcional à CPU -->
+                  <circle class="dial-value-arc" id="cpuDialArc" cx="70" cy="70" r="52" transform="rotate(150 70 70)" stroke-dasharray="217.8 326.7" style="stroke-dashoffset: 113.3;" stroke-linecap="round"></circle>
                 </svg>
-                <div class="dial-needle" id="cpuDialNeedle" style="transform: rotate(45deg);"></div>
+                <!-- Agulha analógica perfeitamente alinhada ao arco -->
+                <div class="dial-needle" id="cpuDialNeedle" style="transform: rotate(-4.8deg);"></div>
                 <div class="dial-needle-hub"></div>
               </div>
               <div class="dial-digital-reading" id="cpuDialValue">48%</div>
@@ -376,10 +400,25 @@
             <div class="dial-gauge-block">
               <div class="dial-circle-outer ram-gauge">
                 <svg class="dial-track-svg" viewBox="0 0 140 140">
-                  <circle class="dial-track-circle" cx="70" cy="70" r="54"></circle>
-                  <circle class="dial-value-arc" id="ramDialArc" cx="70" cy="70" r="54" style="stroke-dashoffset: 155;"></circle>
+                  <!-- Graduações no Mostrador (Ticks analógicos estilo velocímetro) -->
+                  <g class="dial-ticks-group" stroke="rgba(255,255,255,0.18)" stroke-width="1.5">
+                    <line x1="26.7" y1="95.0" x2="21.5" y2="98.0" />
+                    <line x1="20.0" y1="70.0" x2="14.0" y2="70.0" />
+                    <line x1="26.7" y1="45.0" x2="21.5" y2="42.0" />
+                    <line x1="45.0" y1="26.7" x2="42.0" y2="21.5" />
+                    <line x1="70.0" y1="20.0" x2="70.0" y2="13.0" stroke="rgba(255,255,255,0.4)" stroke-width="2" />
+                    <line x1="95.0" y1="26.7" x2="98.0" y2="21.5" />
+                    <line x1="113.3" y1="45.0" x2="118.5" y2="42.0" />
+                    <line x1="120.0" y1="70.0" x2="126.0" y2="70.0" />
+                    <line x1="113.3" y1="95.0" x2="118.5" y2="98.0" stroke="#F87171" />
+                  </g>
+                  <!-- Trilha de fundo (240 graus de varredura) -->
+                  <circle class="dial-track-circle" cx="70" cy="70" r="52" transform="rotate(150 70 70)" stroke-dasharray="217.8 108.9" stroke-linecap="round"></circle>
+                  <!-- Arco dinâmico iluminado proporcional à RAM -->
+                  <circle class="dial-value-arc" id="ramDialArc" cx="70" cy="70" r="52" transform="rotate(150 70 70)" stroke-dasharray="217.8 326.7" style="stroke-dashoffset: 100.2;" stroke-linecap="round"></circle>
                 </svg>
-                <div class="dial-needle" id="ramDialNeedle" style="transform: rotate(72deg);"></div>
+                <!-- Agulha analógica perfeitamente alinhada ao arco -->
+                <div class="dial-needle" id="ramDialNeedle" style="transform: rotate(9.6deg);"></div>
                 <div class="dial-needle-hub"></div>
               </div>
               <div class="dial-digital-reading" id="ramDialValue">54%</div>
@@ -411,14 +450,16 @@
               <span>Temperatura da CPU</span>
               <strong style="color: #34D399;" id="tempReadingText">41°C • Normal</strong>
             </div>
+            <!-- Slider com escala graduada linear perfeitamente alinhada (20°C a 100°C) -->
             <div class="temp-horizontal-slider" aria-hidden="true">
-              <div class="temp-pointer-pin" id="tempPointer" style="left: 42%;"></div>
+              <div class="temp-pointer-pin" id="tempPointer" style="left: 26.25%;"></div>
             </div>
             <div class="temp-marks-row">
-              <span>25°C</span>
-              <span>40°C</span>
-              <span>65°C</span>
-              <span>90°C</span>
+              <span class="temp-mark-val" style="left: 0%;">20°C</span>
+              <span class="temp-mark-val" style="left: 25%;">40°C</span>
+              <span class="temp-mark-val" style="left: 50%;">60°C</span>
+              <span class="temp-mark-val" style="left: 75%;">80°C</span>
+              <span class="temp-mark-val" style="left: 100%;">100°C</span>
             </div>
           </div>
 

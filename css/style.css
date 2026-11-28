@@ -2406,59 +2406,63 @@ body.modal-open {
   left: 0;
   width: 100%;
   height: 100%;
-  transform: rotate(-90deg);
+  transform: none; /* A rotação agora é feita nativamente no SVG com ângulo de velocímetro */
 }
 
 .dial-track-circle {
   fill: none;
   stroke: rgba(255, 255, 255, 0.08);
-  stroke-width: 8;
+  stroke-width: 7;
 }
 
 .dial-value-arc {
   fill: none;
   stroke: #00E5FF;
-  stroke-width: 8;
+  stroke-width: 7;
   stroke-linecap: round;
-  stroke-dasharray: 377;
-  stroke-dashoffset: 200;
-  transition: stroke-dashoffset 0.8s ease-out;
-  filter: drop-shadow(0 0 6px #00E5FF);
+  stroke-dasharray: 217.8 326.7;
+  stroke-dashoffset: 113.3;
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.34, 1.2, 0.64, 1);
+  filter: drop-shadow(0 0 8px #00E5FF);
 }
 
 .dial-circle-outer.ram-gauge .dial-value-arc {
   stroke: #A855F7;
-  filter: drop-shadow(0 0 6px #A855F7);
+  filter: drop-shadow(0 0 8px #A855F7);
 }
 
-/* Agulha Indicadora */
+/* Agulha Indicadora do Velocímetro (Pivô centralizado no raio 70px, 70px) */
 .dial-needle {
   position: absolute;
-  width: 2px;
+  width: 3px;
   height: 48px;
-  background: linear-gradient(to top, rgba(0, 229, 255, 0.2), #00E5FF);
+  background: linear-gradient(to top, rgba(0, 229, 255, 0.3) 0%, #00E5FF 70%, #FFFFFF 100%);
   top: 22px;
-  left: calc(50% - 1px);
-  transform-origin: bottom center;
-  transform: rotate(0deg);
-  transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
-  box-shadow: 0 0 8px #00E5FF;
-  border-radius: 2px;
+  left: calc(50% - 1.5px);
+  transform-origin: 50% 48px; /* Ponto de rotação no centro exato (70px) */
+  transform: rotate(-120deg);
+  transition: transform 0.6s cubic-bezier(0.34, 1.2, 0.64, 1);
+  box-shadow: 0 0 10px #00E5FF;
+  border-radius: 2px 2px 0 0;
+  z-index: 3;
 }
 
 .dial-circle-outer.ram-gauge .dial-needle {
-  background: linear-gradient(to top, rgba(168, 85, 247, 0.2), #C084FC);
-  box-shadow: 0 0 8px #C084FC;
+  background: linear-gradient(to top, rgba(168, 85, 247, 0.3) 0%, #C084FC 70%, #FFFFFF 100%);
+  box-shadow: 0 0 10px #C084FC;
 }
 
 .dial-needle-hub {
   position: absolute;
-  width: 14px;
-  height: 14px;
+  top: 62px;
+  left: 62px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background: #FFFFFF;
-  box-shadow: 0 0 10px #00E5FF;
-  z-index: 2;
+  background: radial-gradient(circle at 35% 35%, #FFFFFF 0%, #CBD5E1 50%, #1E293B 100%);
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.8);
+  z-index: 4;
+  border: 1px solid rgba(255, 255, 255, 0.3);
 }
 
 .dial-digital-reading {
@@ -2507,32 +2511,86 @@ body.modal-open {
   color: #FFFFFF;
 }
 
+/* Barra do Slider com gradiente térmico e régua de marcações */
 .temp-horizontal-slider {
   position: relative;
-  height: 8px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, #10B981 0%, #3B82F6 40%, #F59E0B 75%, #EF4444 100%);
-  margin: 12px 0 8px;
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #10B981 0%, #3B82F6 30%, #F59E0B 65%, #EF4444 100%);
+  margin: 14px 0 8px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
+.temp-horizontal-slider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent 4px, rgba(0, 0, 0, 0.35) 4px, rgba(0, 0, 0, 0.35) 6px);
+  border-radius: 5px;
+  pointer-events: none;
+}
+
+/* Ponteiro / Pin iluminado em formato de agulha com indicador direcionado */
 .temp-pointer-pin {
   position: absolute;
-  top: -8px;
-  left: 45%;
-  width: 4px;
-  height: 24px;
-  background: #FFFFFF;
-  border-radius: 2px;
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
+  top: -10px;
+  left: 26.25%;
+  width: 14px;
+  height: 28px;
   transform: translateX(-50%);
-  transition: left 0.5s ease;
+  transition: left 0.5s cubic-bezier(0.34, 1.2, 0.64, 1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  z-index: 2;
 }
 
+.temp-pointer-pin::before {
+  content: '';
+  width: 4px;
+  height: 18px;
+  background: #FFFFFF;
+  border-radius: 2px;
+  box-shadow: 0 0 10px #FFFFFF, 0 0 16px rgba(0, 229, 255, 0.8);
+}
+
+.temp-pointer-pin::after {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid #FFFFFF;
+  margin-top: -1px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
+
+/* Linha de Marcações da Temperatura com posicionamento milimetricamente exato */
 .temp-marks-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.7rem;
+  position: relative;
+  height: 18px;
+  margin-top: 4px;
+}
+
+.temp-mark-val {
+  position: absolute;
+  font-size: 0.72rem;
+  font-weight: 700;
   color: var(--text-muted);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.temp-mark-val:first-child {
+  transform: translateX(0);
+}
+
+.temp-mark-val:last-child {
+  transform: translateX(-100%);
 }
 
 .swap-capacity-block {

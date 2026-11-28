@@ -1078,51 +1078,60 @@
   const telemetryCanvas = document.getElementById('telemetryChartCanvas');
   let telemetryChart = null;
 
-  // Atualização dos Dials (Tacômetros estilo Drivy)
+  // Atualização dos Dials (Tacômetros estilo Drivy - Varredura Real de 240 Graus)
   function updateHardwareGauges(liveCpuPercent, liveRamGB, maxRamGB) {
     const liveRamPercent = Math.min(Math.round((liveRamGB / maxRamGB) * 100), 100);
 
-    // Tacômetro CPU (-90deg a +90deg)
+    // Tacômetro CPU (-120deg a +120deg, total 240deg de varredura clássica de velocímetro)
+    // 0% = -120deg (8h), 50% = 0deg (12h - topo), 100% = +120deg (4h)
+    const cpuAngle = -120 + (liveCpuPercent / 100) * 240;
     if (cpuDialNeedle) {
-      const angle = -90 + (liveCpuPercent / 100) * 180;
-      cpuDialNeedle.style.transform = `rotate(${angle}deg)`;
+      cpuDialNeedle.style.transform = `rotate(${cpuAngle}deg)`;
     }
     if (cpuDialArc) {
-      // Comprimento do círculo: 2 * PI * 54 = 339.3
-      const arcOffset = 339 - (liveCpuPercent / 100) * 339;
+      // Comprimento do arco de 240 graus (raio 52): (240/360) * 2 * PI * 52 = 217.8
+      const arcOffset = 217.8 - (liveCpuPercent / 100) * 217.8;
       cpuDialArc.style.strokeDashoffset = arcOffset;
     }
     if (cpuDialValue) {
       cpuDialValue.textContent = `${liveCpuPercent}%`;
     }
 
-    // Tacômetro RAM (-90deg a +90deg)
+    // Tacômetro RAM (-120deg a +120deg, total 240deg de varredura)
+    const ramAngle = -120 + (liveRamPercent / 100) * 240;
     if (ramDialNeedle) {
-      const angle = -90 + (liveRamPercent / 100) * 180;
-      ramDialNeedle.style.transform = `rotate(${angle}deg)`;
+      ramDialNeedle.style.transform = `rotate(${ramAngle}deg)`;
     }
     if (ramDialArc) {
-      const arcOffset = 339 - (liveRamPercent / 100) * 339;
+      const arcOffset = 217.8 - (liveRamPercent / 100) * 217.8;
       ramDialArc.style.strokeDashoffset = arcOffset;
     }
     if (ramDialValue) {
       ramDialValue.textContent = `${liveRamPercent}%`;
     }
 
-    // Temperatura de Operação dinâmica vinculada à CPU (32°C a 68°C)
+    // Temperatura de Operação da CPU (Escala linear milimetricamente alinhada: 20°C a 100°C)
+    // 20°C = 0%, 40°C = 25%, 60°C = 50%, 80°C = 75%, 100°C = 100%
+    const MIN_TEMP = 20;
+    const MAX_TEMP = 100;
     const dynamicTemp = Math.round(34 + (liveCpuPercent * 0.32));
+
     if (tempPointer) {
-      // Converte temperatura de 25-90°C para escala 0-100%
-      const sliderPct = Math.min(Math.max(((dynamicTemp - 25) / (90 - 25)) * 100, 5), 95);
-      tempPointer.style.left = `${sliderPct}%`;
+      const clamped = Math.min(Math.max(dynamicTemp, MIN_TEMP), MAX_TEMP);
+      const sliderPct = ((clamped - MIN_TEMP) / (MAX_TEMP - MIN_TEMP)) * 100;
+      tempPointer.style.left = `${sliderPct.toFixed(2)}%`;
     }
+
     if (tempReadingText) {
       let tempStatus = 'Normal';
       let statusColor = '#34D399';
-      if (dynamicTemp > 65) {
-        tempStatus = 'Atenção';
+      if (dynamicTemp >= 75) {
+        tempStatus = 'Crítica';
         statusColor = '#EF4444';
-      } else if (dynamicTemp > 50) {
+      } else if (dynamicTemp >= 60) {
+        tempStatus = 'Alta';
+        statusColor = '#F97316';
+      } else if (dynamicTemp >= 48) {
         tempStatus = 'Moderada';
         statusColor = '#F59E0B';
       }
