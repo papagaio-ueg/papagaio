@@ -1,0 +1,26 @@
+{
+  "name": "papagaio-backend",
+  "version": "1.1.0",
+  "description": "Backend analítico e motor de ingestão de dados do PAPAGaio (Ecossistema Gaio - UEG)",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js"
+  },
+  "keywords": [
+    "papagaio",
+    "gaio",
+    "ueg",
+    "telemetry",
+    "kanban",
+    "analytics",
+    "express",
+    "sqlite"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}

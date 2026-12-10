@@ -1,0 +1,19 @@
+const path = require('path');
+const dotenv = require('dotenv');
+
+const ROOT_DIR = path.resolve(__dirname, '..', '..');
+dotenv.config({ path: path.join(ROOT_DIR, '.env') });
+
+const env = {
+  ROOT_DIR,
+  PORT: Number(process.env.PORT) || 3000,
+  NODE_ENV: process.env.NODE_ENV || 'development',
+  DATA_PROVIDER: (process.env.DATA_PROVIDER || 'public').toLowerCase(),
+  INGEST_INTERVAL_SECONDS: Number(process.env.INGEST_INTERVAL_SECONDS ?? 300),
+  SQLITE_PATH: path.resolve(ROOT_DIR, process.env.SQLITE_PATH || './data/papagaio.db'),
+  GAIO_API_URL: process.env.GAIO_API_URL || 'https://api.gaio.ueg.br/v1',
+  GAIO_API_TOKEN: process.env.GAIO_API_TOKEN || '',
+  GAIO_TIMEOUT_MS: Number(process.env.GAIO_TIMEOUT_MS) || 8000
+};
+
+module.exports = env;

@@ -55,18 +55,62 @@ Documentação introdutória e especificações iniciais do projeto **Papagaio**
 
 ---
 
+## 🚀 Como Rodar o Backend + Frontend (Full-Stack)
+
+### Pré-requisitos
+* **Node.js 22+** (testado com Node.js v26 e SQLite nativo `node:sqlite` — sem necessidade de subir banco externo).
+
+### Executando localmente
+```bash
+npm install
+npm start
+```
+Acesse no navegador: **http://localhost:3000**
+
+* **Conta demo pré-cadastrada:** `aluno@ueg.br` / `123456` (ou cadastre uma conta nova na tela inicial).
+
+### Principais Rotas REST da API (`/api/*`)
+* `GET /api/health` — Saúde do servidor, provedor ativo e contagem de registros no SQLite.
+* `POST /api/auth/register/start`, `/api/auth/register/confirm`, `/api/auth/login`, `/api/auth/logout` — Autenticação com hash `scrypt` e token Bearer.
+* `GET /api/profile` e `PUT /api/profile` — Leitura e atualização de perfil no SQLite.
+* `GET /api/telemetry/metrics?app=all&period=dia` — Séries históricas (`dia`, `semana`, `mes`, `ano`) com Mínimo, Média e Máximo de **CPU, RAM e Usuários**, além de Uptime e Requisições.
+* `GET /api/telemetry/realtime?app=all` — Leitura instantânea para os mostradores em tempo real.
+* `GET /api/kanban/summary` e `GET /api/kanban/tasks` — Dados consolidados e tarefas do Kanban.
+* `POST /api/ingest/sync` — Dispara ingestão ao vivo a partir das APIs externas configuradas.
+* `POST /api/ingest/telemetry` e `POST /api/ingest/kanban` — Rotas de **ingestão direta via JSON** (prontas para webhooks ou scripts).
+* `GET /api/ingest/logs` — Auditoria das últimas ingestões (endpoint, status, latência e quantidade de registros).
+
+### Como plugar as APIs do Gaio depois
+O backend usa o padrão **Adapter** em `backend/adapters/`:
+1. Atualmente usa `DATA_PROVIDER=public` (`backend/adapters/publicApisAdapter.js`), consumindo **JSONPlaceholder**, **DummyJSON**, **Open-Meteo** e métricas reais do sistema operacional.
+2. Quando as APIs oficiais do Gaio estiverem prontas, copie `.env.example` para `.env`, defina `DATA_PROVIDER=gaio`, `GAIO_API_URL` e `GAIO_API_TOKEN`, e ajuste apenas o mapeamento dos campos em `backend/adapters/gaioApiAdapter.js`.
+
+---
+
 ## 📁 Estrutura de Arquivos
 
-Para manter o código organizado entre os membros da equipe, o repositório seguirá a seguinte estrutura padrão:
+Para manter o código organizado entre os membros da equipe, o repositório segue a estrutura abaixo:
 
 ```text
 papagaio/
+├── backend/
+│   ├── adapters/       # PublicApisAdapter (atual) e GaioApiAdapter (futuro)
+│   ├── config/         # Configurações de ambiente (.env)
+│   ├── db/             # Conexão SQLite nativo (node:sqlite) e seed histórico
+│   ├── middleware/     # Autenticação via Bearer Token
+│   ├── routes/         # Rotas REST (auth, telemetry, kanban, ingest)
+│   ├── services/       # Regras de negócio, agregações e pipeline de ingestão
+│   └── server.js       # Servidor Express + estáticos do frontend
 ├── assets/             # Imagens, ícones e logotipos do projeto
 ├── css/
 │   └── style.css       # Estilos globais e responsivos
 ├── js/
-│   └── auth.js         # Autenticação, transição de formulários e validações
+│   ├── api.js          # Cliente HTTP centralizado para /api/*
+│   ├── auth.js         # Autenticação integrada ao backend
+│   └── dashboard.js    # Dashboard analítico (Telemetria + Kanban) integrado
 ├── dashboard.html      # Tela principal pós-login
 ├── index.html          # Tela de autenticação (Login e Registro)
+├── .env.example        # Exemplo de variáveis de ambiente
+├── package.json        # Dependências e scripts do servidor
 └── README.md           # Documentação do projeto
 ```

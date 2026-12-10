@@ -3000,3 +3000,89 @@ body.modal-open {
     justify-content: center;
   }
 }
+
+/* ==========================================================================
+   ESTILOS ADICIONAIS: INTEGRAÇÃO BACKEND, USUÁRIOS E LOGS DE INGESTÃO
+   ========================================================================== */
+.telemetry-stats-triple-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.stat-category-box.box-users {
+  border-top: 3px solid #FBBF24;
+}
+
+.stat-category-box.box-users .stat-category-badge {
+  background: rgba(251, 191, 36, 0.15);
+  color: #FBBF24;
+}
+
+.legend-line-users {
+  background: #FBBF24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.65);
+}
+
+.ingestion-logs-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 20px 22px;
+  margin-top: 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.ingestion-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.ingestion-status-pill.status-success {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34D399;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.ingestion-status-pill.status-fallback {
+  background: rgba(245, 158, 11, 0.16);
+  color: #FBBF24;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.ingestion-status-pill.status-error {
+  background: rgba(239, 68, 68, 0.16);
+  color: #F87171;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.endpoint-code-pill {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 0.76rem;
+  color: #93C5FD;
+  background: rgba(15, 23, 42, 0.7);
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  word-break: break-all;
+}
+
+@media (max-width: 1280px) {
+  .telemetry-stats-triple-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .telemetry-stats-triple-grid {
+    grid-template-columns: 1fr;
+  }
+}

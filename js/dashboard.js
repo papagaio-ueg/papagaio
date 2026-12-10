@@ -1,16 +1,13 @@
 /**
- * PAPAGaio 🦜 - Lógica do Dashboard Analítico (Dark Slate Theme)
+ * PAPAGaio 🦜 - Lógica do Dashboard Analítico Integrado ao Backend REST
  * Arquivo: js/dashboard.js
- * 
- * Implementa:
- * 1. Recuperação e exibição de dados da sessão autenticada
- * 2. Modal interativo de Perfil (alteração de foto, preset de avatar, nome de exibição)
- * 3. Armazenamento temporário no navegador (sessionStorage e localStorage)
- * 4. Gráfico Donut (Funil do Kanban: A Fazer, Em Andamento, Concluídas) com Paleta da Arara
- * 5. Gráfico de Barras Horizontal (Carga por Disciplina / Tag) em Azul, Verde e Laranja
- * 6. Indicador Velocímetro / Gauge (Saúde das Entregas no Prazo vs. Atrasos)
- * 7. Gráfico de Linha (Evolução Temporal de Entregas)
- * 8. Notificações Toast no Dashboard e Tratamento de Logout
+ *
+ * Responsabilidades:
+ * 1. Sessão autenticada e Modal de Perfil sincronizados com /api/profile (SQLite)
+ * 2. Visão Telemetria & Infra consumindo /api/telemetry/metrics, /api/telemetry/realtime e /api/ingest/*
+ * 3. Visão Fluxo Kanban consumindo /api/kanban/summary (alimentado por APIs públicas / futuro Gaio)
+ * 4. Estatísticas dinâmicas de Máximo, Mínimo e Média para CPU, Memória RAM e Número de Usuários
+ * 5. Auditoria visual da ingestão de APIs externas (endpoints, status, latência, registros)
  */
 
 (function () {
@@ -59,8 +56,16 @@
     if (duration > 0) setTimeout(dismiss, duration);
   }
 
+  function escapeHtml(text) {
+    return String(text ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   // ==========================================================================
-  // INFORMAÇÕES DO USUÁRIO E SESSÃO (PROTÓTIPO COM STORAGE DO NAVEGADOR)
+  // INFORMAÇÕES DO USUÁRIO E SESSÃO (BACKEND + CACHE LOCAL)
   // ==========================================================================
   const btnOpenProfile = document.getElementById('btnOpenProfile');
   const userNameDisplay = document.getElementById('userNameDisplay');
@@ -69,19 +74,14 @@
   const btnLogout = document.getElementById('btnLogout');
   const currentDateDisplay = document.getElementById('currentDateDisplay');
 
-  // Estado padrão do usuário
   let currentUser = {
     name: 'Estudante Gaio',
     email: 'aluno@ueg.br',
     avatar: null,
-    avatarType: 'initials' // 'image' | 'preset' | 'initials'
+    avatarType: 'initials'
   };
 
-  // Recupera dados salvos da sessão ativa ou armazenamento local do navegador
-  const rawSession = sessionStorage.getItem('papagaio_current_user');
-  const rawLocal = localStorage.getItem('papagaio_current_user');
-  const savedData = rawSession || rawLocal;
-
+  const savedData = sessionStorage.getItem('papagaio_current_user') || localStorage.getItem('papagaio_current_user');
   if (savedData) {
     try {
       const parsed = JSON.parse(savedData);
@@ -94,31 +94,15 @@
     }
   }
 
-  // Verifica se há cadastro prévio sincronizado no banco local 'papagaio_users'
-  try {
-    const usersDb = JSON.parse(localStorage.getItem('papagaio_users') || '[]');
-    const matched = usersDb.find(u => u.email && u.email.toLowerCase() === currentUser.email.toLowerCase());
-    if (matched) {
-      if (matched.name && !rawSession) currentUser.name = matched.name;
-      if (matched.avatar !== undefined && currentUser.avatar === null) {
-        currentUser.avatar = matched.avatar;
-        currentUser.avatarType = matched.avatarType || 'image';
-      }
-    }
-  } catch (e) {
-    console.warn('Erro ao consultar papagaio_users:', e);
-  }
-
-  // Renderiza as informações do perfil no Header do Dashboard
   function renderUserBadge() {
     if (userNameDisplay) userNameDisplay.textContent = currentUser.name;
     if (userEmailDisplay) userEmailDisplay.textContent = currentUser.email;
 
     if (userAvatar) {
       if (currentUser.avatarType === 'image' && currentUser.avatar) {
-        userAvatar.innerHTML = `<img src="${currentUser.avatar}" alt="Foto de ${currentUser.name}" class="user-avatar-img">`;
+        userAvatar.innerHTML = `<img src="${currentUser.avatar}" alt="Foto de ${escapeHtml(currentUser.name)}" class="user-avatar-img">`;
       } else if (currentUser.avatarType === 'preset' && currentUser.avatar) {
-        userAvatar.innerHTML = `<span class="user-avatar-emoji">${currentUser.avatar}</span>`;
+        userAvatar.innerHTML = `<span class="user-avatar-emoji">${escapeHtml(currentUser.avatar)}</span>`;
       } else {
         const initials = currentUser.name
           .split(' ')
@@ -131,26 +115,56 @@
     }
   }
 
-  // Inicializa o badge com os dados carregados
   renderUserBadge();
 
-  // Data atual formatada
-  if (currentDateDisplay) {
-    const now = new Date();
-    const options = { month: 'long', year: 'numeric', day: 'numeric' };
-    currentDateDisplay.textContent = now.toLocaleDateString('pt-BR', options);
+  // Sincroniza perfil do usuário logado com o Backend se houver Bearer token
+  async function hydrateUserProfileFromBackend() {
+    if (!window.PapagaioAPI || !window.PapagaioAPI.getToken()) return;
+    try {
+      const res = await window.PapagaioAPI.getProfile();
+      if (res && res.user) {
+        currentUser = {
+          id: res.user.id,
+          name: res.user.name,
+          email: res.user.email,
+          avatar: res.user.avatar || null,
+          avatarType: res.user.avatarType || 'initials'
+        };
+        sessionStorage.setItem('papagaio_current_user', JSON.stringify(currentUser));
+        localStorage.setItem('papagaio_current_user', JSON.stringify(currentUser));
+        renderUserBadge();
+      }
+    } catch (err) {
+      console.warn('[PAPAGaio] Perfil mantido via cache local:', err.message);
+    }
   }
 
-  // Ação de Logout
+  if (currentDateDisplay) {
+    const now = new Date();
+    currentDateDisplay.textContent = now.toLocaleDateString('pt-BR', {
+      month: 'long',
+      year: 'numeric',
+      day: 'numeric'
+    });
+  }
+
   if (btnLogout) {
-    btnLogout.addEventListener('click', () => {
+    btnLogout.addEventListener('click', async () => {
+      try {
+        if (window.PapagaioAPI && window.PapagaioAPI.getToken()) {
+          await window.PapagaioAPI.logout();
+        }
+      } catch (_err) {
+        // Ignora erro de rede no logout
+      }
+      if (window.PapagaioAPI) window.PapagaioAPI.clearToken();
       sessionStorage.removeItem('papagaio_current_user');
       window.location.href = 'index.html';
     });
   }
 
   // ==========================================================================
-  // MODAL DE PERFIL: CONTROLE E INTERATIVIDADE
+  // MODAL DE PERFIL: CONTROLE E PERSISTÊNCIA NO BACKEND
   // ==========================================================================
   const profileModal = document.getElementById('profileModal');
   const btnCloseProfileModal = document.getElementById('btnCloseProfileModal');
@@ -167,11 +181,9 @@
   const avatarPresetsList = document.getElementById('avatarPresetsList');
   const presetButtons = avatarPresetsList ? avatarPresetsList.querySelectorAll('.avatar-preset-btn') : [];
 
-  // Estado temporário mantido durante a edição no modal
   let tempAvatar = null;
   let tempAvatarType = 'initials';
 
-  // Atualiza o preview visual do avatar dentro do modal
   function updateModalAvatarPreview() {
     if (!profileAvatarPreview) return;
 
@@ -180,22 +192,15 @@
         profileAvatarImg.src = tempAvatar;
         profileAvatarImg.style.display = 'block';
       }
-      if (profileAvatarText) {
-        profileAvatarText.style.display = 'none';
-      }
+      if (profileAvatarText) profileAvatarText.style.display = 'none';
     } else if (tempAvatarType === 'preset' && tempAvatar) {
-      if (profileAvatarImg) {
-        profileAvatarImg.style.display = 'none';
-      }
+      if (profileAvatarImg) profileAvatarImg.style.display = 'none';
       if (profileAvatarText) {
         profileAvatarText.style.display = 'block';
-        profileAvatarText.innerHTML = `<span class="profile-avatar-emoji">${tempAvatar}</span>`;
+        profileAvatarText.innerHTML = `<span class="profile-avatar-emoji">${escapeHtml(tempAvatar)}</span>`;
       }
     } else {
-      // Iniciais baseadas no texto atual digitado ou nome atual
-      if (profileAvatarImg) {
-        profileAvatarImg.style.display = 'none';
-      }
+      if (profileAvatarImg) profileAvatarImg.style.display = 'none';
       if (profileAvatarText) {
         profileAvatarText.style.display = 'block';
         const nameVal = (profileDisplayName ? profileDisplayName.value : '').trim() || currentUser.name || 'PG';
@@ -209,22 +214,15 @@
       }
     }
 
-    // Atualiza estado visual ativo nos botões de preset
     presetButtons.forEach(btn => {
       const emoji = btn.getAttribute('data-preset-emoji') || btn.textContent.trim();
-      if (tempAvatarType === 'preset' && tempAvatar === emoji) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
+      btn.classList.toggle('active', tempAvatarType === 'preset' && tempAvatar === emoji);
     });
   }
 
-  // Abre a janela modal de configurações do perfil
   function openProfileModal() {
     if (!profileModal) return;
 
-    // Carrega o estado atual para edição temporária
     tempAvatar = currentUser.avatar;
     tempAvatarType = currentUser.avatarType || (currentUser.avatar ? 'image' : 'initials');
 
@@ -232,28 +230,19 @@
       profileDisplayName.value = currentUser.name;
       profileDisplayName.classList.remove('input-error');
     }
-    if (profileEmailDisplayOnly) {
-      profileEmailDisplayOnly.value = currentUser.email;
-    }
+    if (profileEmailDisplayOnly) profileEmailDisplayOnly.value = currentUser.email;
     if (profileNameError) {
       profileNameError.textContent = '';
       profileNameError.classList.remove('visible');
     }
-    if (profilePhotoFile) {
-      profilePhotoFile.value = '';
-    }
+    if (profilePhotoFile) profilePhotoFile.value = '';
 
     updateModalAvatarPreview();
-
     profileModal.classList.add('active');
     profileModal.setAttribute('aria-hidden', 'false');
     document.body.classList.add('modal-open');
+    if (btnOpenProfile) btnOpenProfile.setAttribute('aria-expanded', 'true');
 
-    if (btnOpenProfile) {
-      btnOpenProfile.setAttribute('aria-expanded', 'true');
-    }
-
-    // Foca suavemente no campo do nome
     setTimeout(() => {
       if (profileDisplayName) {
         profileDisplayName.focus();
@@ -262,54 +251,36 @@
     }, 120);
   }
 
-  // Fecha o modal de perfil
   function closeProfileModal() {
     if (!profileModal) return;
-
     profileModal.classList.remove('active');
     profileModal.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('modal-open');
-
     if (btnOpenProfile) {
       btnOpenProfile.setAttribute('aria-expanded', 'false');
       btnOpenProfile.focus();
     }
   }
 
-  // Abertura do perfil ao clicar no botão do Header (ou no avatar/nome)
   if (btnOpenProfile) {
     btnOpenProfile.addEventListener('click', (e) => {
       e.preventDefault();
       openProfileModal();
     });
   }
-
-  // Botões de fechar modal
-  if (btnCloseProfileModal) {
-    btnCloseProfileModal.addEventListener('click', closeProfileModal);
-  }
-
-  if (btnCancelProfile) {
-    btnCancelProfile.addEventListener('click', closeProfileModal);
-  }
-
-  // Fechar ao clicar fora do card (no backdrop)
+  if (btnCloseProfileModal) btnCloseProfileModal.addEventListener('click', closeProfileModal);
+  if (btnCancelProfile) btnCancelProfile.addEventListener('click', closeProfileModal);
   if (profileModal) {
     profileModal.addEventListener('click', (e) => {
-      if (e.target === profileModal) {
-        closeProfileModal();
-      }
+      if (e.target === profileModal) closeProfileModal();
     });
   }
-
-  // Fechar com a tecla Escape
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && profileModal && profileModal.classList.contains('active')) {
       closeProfileModal();
     }
   });
 
-  // Upload e preview imediato de foto de perfil
   if (profilePhotoFile) {
     profilePhotoFile.addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
@@ -326,12 +297,10 @@
         return;
       }
 
-      // Limite de 2MB para não exceder limites de quota de armazenamento local do navegador
-      const maxSize = 2 * 1024 * 1024;
-      if (file.size > maxSize) {
+      if (file.size > 2 * 1024 * 1024) {
         showToast({
           title: 'Arquivo muito grande',
-          message: 'A foto deve ter no máximo 2MB para armazenamento temporário no navegador.',
+          message: 'A foto deve ter no máximo 2MB.',
           type: 'warning'
         });
         profilePhotoFile.value = '';
@@ -339,56 +308,39 @@
       }
 
       const reader = new FileReader();
-      reader.onload = function (event) {
+      reader.onload = (event) => {
         tempAvatar = event.target.result;
         tempAvatarType = 'image';
         updateModalAvatarPreview();
         showToast({
           title: 'Foto carregada',
-          message: 'Clique em "Salvar Alterações" para confirmar a atualização.',
+          message: 'Clique em "Salvar Alterações" para gravar no servidor.',
           type: 'info',
           duration: 3000
-        });
-      };
-      reader.onerror = function () {
-        showToast({
-          title: 'Erro ao carregar',
-          message: 'Não foi possível ler o arquivo selecionado.',
-          type: 'error'
         });
       };
       reader.readAsDataURL(file);
     });
   }
 
-  // Remover foto personalizada (retornar para as iniciais)
   if (btnRemovePhoto) {
     btnRemovePhoto.addEventListener('click', () => {
       tempAvatar = null;
       tempAvatarType = 'initials';
       if (profilePhotoFile) profilePhotoFile.value = '';
       updateModalAvatarPreview();
-      showToast({
-        title: 'Foto removida',
-        message: 'O avatar padrão com suas iniciais será utilizado.',
-        type: 'info',
-        duration: 2500
-      });
     });
   }
 
-  // Seleção de presets temáticos
   presetButtons.forEach(btn => {
     btn.addEventListener('click', () => {
-      const emoji = btn.getAttribute('data-preset-emoji') || btn.textContent.trim();
-      tempAvatar = emoji;
+      tempAvatar = btn.getAttribute('data-preset-emoji') || btn.textContent.trim();
       tempAvatarType = 'preset';
       if (profilePhotoFile) profilePhotoFile.value = '';
       updateModalAvatarPreview();
     });
   });
 
-  // Atualização das iniciais no preview enquanto o usuário digita
   if (profileDisplayName) {
     profileDisplayName.addEventListener('input', () => {
       if (profileNameError) {
@@ -396,29 +348,14 @@
         profileNameError.classList.remove('visible');
         profileDisplayName.classList.remove('input-error');
       }
-      if (tempAvatarType === 'initials') {
-        updateModalAvatarPreview();
-      }
+      if (tempAvatarType === 'initials') updateModalAvatarPreview();
     });
   }
 
-  // Submissão do formulário de perfil (Salvar Alterações)
   if (profileForm) {
-    profileForm.addEventListener('submit', (e) => {
+    profileForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-
       const newName = profileDisplayName ? profileDisplayName.value.trim() : '';
-
-      // Validação do nome
-      if (!newName) {
-        if (profileNameError && profileDisplayName) {
-          profileNameError.textContent = 'Por favor, informe seu nome de exibição.';
-          profileNameError.classList.add('visible');
-          profileDisplayName.classList.add('input-error');
-          profileDisplayName.focus();
-        }
-        return;
-      }
 
       if (newName.length < 2) {
         if (profileNameError && profileDisplayName) {
@@ -430,39 +367,40 @@
         return;
       }
 
-      // Atualiza o estado
-      currentUser.name = newName;
-      currentUser.avatar = tempAvatar;
-      currentUser.avatarType = tempAvatarType;
-
-      // Armazena temporariamente no navegador
-      try {
-        sessionStorage.setItem('papagaio_current_user', JSON.stringify(currentUser));
-        localStorage.setItem('papagaio_current_user', JSON.stringify(currentUser));
-
-        // Sincroniza também no banco de usuários mock se houver conta correspondente
-        const usersDb = JSON.parse(localStorage.getItem('papagaio_users') || '[]');
-        const userIndex = usersDb.findIndex(u => u.email && u.email.toLowerCase() === currentUser.email.toLowerCase());
-        if (userIndex !== -1) {
-          usersDb[userIndex].name = currentUser.name;
-          usersDb[userIndex].avatar = currentUser.avatar;
-          usersDb[userIndex].avatarType = currentUser.avatarType;
-          localStorage.setItem('papagaio_users', JSON.stringify(usersDb));
+      let savedInBackend = false;
+      if (window.PapagaioAPI && window.PapagaioAPI.getToken()) {
+        try {
+          const res = await window.PapagaioAPI.updateProfile({
+            name: newName,
+            avatar: tempAvatar,
+            avatarType: tempAvatarType
+          });
+          if (res && res.user) {
+            currentUser = { ...currentUser, ...res.user };
+            savedInBackend = true;
+          }
+        } catch (err) {
+          console.warn('[PAPAGaio] Falha ao salvar perfil no backend, mantendo cache local:', err.message);
         }
-      } catch (err) {
-        console.warn('Erro ao salvar dados no navegador:', err);
       }
 
-      // Reflete as alterações no cabeçalho imediatamente
-      renderUserBadge();
+      if (!savedInBackend) {
+        currentUser.name = newName;
+        currentUser.avatar = tempAvatar;
+        currentUser.avatarType = tempAvatarType;
+      }
 
-      // Fecha o modal
+      sessionStorage.setItem('papagaio_current_user', JSON.stringify(currentUser));
+      localStorage.setItem('papagaio_current_user', JSON.stringify(currentUser));
+
+      renderUserBadge();
       closeProfileModal();
 
-      // Feedback visual de sucesso
       showToast({
-        title: 'Perfil Atualizado com Sucesso!',
-        message: 'Foto e nome de exibição foram atualizados e salvos no navegador.',
+        title: 'Perfil Atualizado!',
+        message: savedInBackend
+          ? 'Alterações persistidas no banco SQLite do Backend.'
+          : 'Alterações salvas localmente na sessão.',
         type: 'success',
         duration: 4000
       });
@@ -470,303 +408,329 @@
   }
 
   // ==========================================================================
-  // CONFIGURAÇÃO DOS GRÁFICOS (CHART.JS) - DARK SLATE THEME
+  // CONFIGURAÇÃO GLOBAL DO CHART.JS
   // ==========================================================================
-
-  // Configuração global de fontes e contraste para Dark Slate
   Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   Chart.defaults.color = '#CBD5E1';
 
-  // --------------------------------------------------------------------------
-  // 1. PAINEL DE STATUS DAS TAREFAS: O "FUNIL" DO KANBAN (GRÁFICO DE ROSCA)
-  // --------------------------------------------------------------------------
-  const kanbanCanvas = document.getElementById('kanbanDonutChart');
-  if (kanbanCanvas) {
-    const kanbanData = {
-      labels: ['A Fazer', 'Em Andamento', 'Concluídas'],
-      datasets: [{
-        data: [18, 12, 35],
-        backgroundColor: [
-          '#F97316', // Laranja Quente (A Fazer)
-          '#3B82F6', // Azul Royal (Em Andamento)
-          '#10B981'  // Verde Esmeralda (Concluídas)
-        ],
-        hoverBackgroundColor: [
-          '#EA580C',
-          '#2563EB',
-          '#059669'
-        ],
-        borderWidth: 3,
-        borderColor: '#162032',
-        hoverOffset: 6
-      }]
-    };
+  // Instâncias dos gráficos Kanban
+  let kanbanDonutChart = null;
+  let disciplineBarChart = null;
+  let healthGaugeChart = null;
+  let timelineLineChart = null;
 
-    new Chart(kanbanCanvas, {
-      type: 'doughnut',
-      data: kanbanData,
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '68%',
-        plugins: {
-          legend: {
-            display: false
+  // ==========================================================================
+  // MÓDULO KANBAN: DADOS AO VIVO VIA GET /api/kanban/summary
+  // ==========================================================================
+  function renderKanbanCharts(summary) {
+    if (!summary) return;
+
+    // 1. KPIs
+    const kpiPendingWeek = document.getElementById('kpiPendingWeek');
+    const kpiCompletedMonth = document.getElementById('kpiCompletedMonth');
+    const kpiOnTimeRate = document.getElementById('kpiOnTimeRate');
+    const kpiTotalTags = document.getElementById('kpiTotalTags');
+    const kanbanSourceBadge = document.getElementById('kanbanSourceBadge');
+
+    if (kpiPendingWeek) kpiPendingWeek.textContent = summary.kpis.pendingWeek;
+    if (kpiCompletedMonth) kpiCompletedMonth.textContent = summary.kpis.completedMonth;
+    if (kpiOnTimeRate) kpiOnTimeRate.textContent = `${summary.kpis.onTimeRate}%`;
+    if (kpiTotalTags) kpiTotalTags.textContent = summary.kpis.totalTags;
+    if (kanbanSourceBadge && summary.meta && summary.meta.sources && summary.meta.sources.length) {
+      kanbanSourceBadge.textContent = `Fonte: ${summary.meta.sources[0]} (${summary.meta.totalTasks} tarefas)`;
+    }
+
+    // Legendas do Funil
+    const countTodo = document.getElementById('countTodo');
+    const countDoing = document.getElementById('countDoing');
+    const countDone = document.getElementById('countDone');
+    if (countTodo) countTodo.textContent = summary.funnel.todo;
+    if (countDoing) countDoing.textContent = summary.funnel.doing;
+    if (countDone) countDone.textContent = summary.funnel.done;
+
+    // 2. Gráfico Donut (Funil do Kanban)
+    const kanbanCanvas = document.getElementById('kanbanDonutChart');
+    const funnelValues = [summary.funnel.todo, summary.funnel.doing, summary.funnel.done];
+    if (kanbanCanvas) {
+      if (kanbanDonutChart) {
+        kanbanDonutChart.data.datasets[0].data = funnelValues;
+        kanbanDonutChart.update();
+      } else {
+        kanbanDonutChart = new Chart(kanbanCanvas, {
+          type: 'doughnut',
+          data: {
+            labels: ['A Fazer', 'Em Andamento', 'Concluídas'],
+            datasets: [{
+              data: funnelValues,
+              backgroundColor: ['#F97316', '#3B82F6', '#10B981'],
+              hoverBackgroundColor: ['#EA580C', '#2563EB', '#059669'],
+              borderWidth: 3,
+              borderColor: '#162032',
+              hoverOffset: 6
+            }]
           },
-          tooltip: {
-            backgroundColor: '#0B1120',
-            borderColor: '#3B82F6',
-            borderWidth: 1.5,
-            titleFont: { size: 13, weight: 'bold' },
-            titleColor: '#FFFFFF',
-            bodyFont: { size: 12 },
-            bodyColor: '#E2E8F0',
-            padding: 12,
-            cornerRadius: 8,
-            callbacks: {
-              label: function (context) {
-                const total = context.dataset.data.reduce((acc, val) => acc + val, 0);
-                const value = context.parsed;
-                const percentage = ((value / total) * 100).toFixed(1);
-                return ` ${context.label}: ${value} tarefas (${percentage}%)`;
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '68%',
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0B1120',
+                borderColor: '#3B82F6',
+                borderWidth: 1.5,
+                titleColor: '#FFFFFF',
+                bodyColor: '#E2E8F0',
+                padding: 12,
+                cornerRadius: 8,
+                callbacks: {
+                  label: (context) => {
+                    const total = context.dataset.data.reduce((a, v) => a + v, 0) || 1;
+                    const value = context.parsed;
+                    return ` ${context.label}: ${value} tarefas (${((value / total) * 100).toFixed(1)}%)`;
+                  }
+                }
               }
             }
           }
-        }
+        });
       }
-    });
+    }
+
+    // 3. Gráfico de Barras Horizontal (Carga por Disciplina / Tag)
+    const disciplineCanvas = document.getElementById('disciplineBarChart');
+    const discLabels = summary.disciplines.map(d => d.tag);
+    const discCounts = summary.disciplines.map(d => d.count);
+    const discMax = Math.max(10, ...discCounts) + 2;
+    const barColors = ['#3B82F6', '#10B981', '#F97316', '#60A5FA', '#34D399', '#A855F7'];
+
+    if (disciplineCanvas) {
+      if (disciplineBarChart) {
+        disciplineBarChart.data.labels = discLabels;
+        disciplineBarChart.data.datasets[0].data = discCounts;
+        disciplineBarChart.options.scales.x.max = discMax;
+        disciplineBarChart.update();
+      } else {
+        disciplineBarChart = new Chart(disciplineCanvas, {
+          type: 'bar',
+          data: {
+            labels: discLabels,
+            datasets: [{
+              label: 'Quantidade de Tarefas',
+              data: discCounts,
+              backgroundColor: discLabels.map((_, idx) => barColors[idx % barColors.length]),
+              borderRadius: 6,
+              barPercentage: 0.65
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0B1120',
+                borderColor: '#10B981',
+                borderWidth: 1.5,
+                titleColor: '#FFFFFF',
+                bodyColor: '#E2E8F0',
+                padding: 10,
+                cornerRadius: 8,
+                callbacks: {
+                  label: (ctx) => ` ${ctx.parsed.x} tarefas vinculadas a esta tag`
+                }
+              }
+            },
+            scales: {
+              x: {
+                beginAtZero: true,
+                max: discMax,
+                grid: { color: 'rgba(255, 255, 255, 0.08)' },
+                ticks: { color: '#94A3B8', font: { weight: '600' } }
+              },
+              y: {
+                grid: { display: false },
+                ticks: { color: '#FFFFFF', font: { weight: '700' } }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // 4. Saúde das Entregas (Gauge Semicircular + Estatísticas + Gargalos)
+    const gaugeDisplayValue = document.getElementById('gaugeDisplayValue');
+    const statOnTime = document.getElementById('statOnTime');
+    const statLate = document.getElementById('statLate');
+    const bottlenecksList = document.getElementById('kanbanBottlenecksList');
+
+    if (gaugeDisplayValue) gaugeDisplayValue.textContent = `${summary.deliveryHealth.rate}%`;
+    if (statOnTime) statOnTime.textContent = `${summary.deliveryHealth.onTime} tarefas`;
+    if (statLate) statLate.textContent = `${summary.deliveryHealth.late} tarefas`;
+
+    const healthGaugeCanvas = document.getElementById('healthGaugeChart');
+    const gaugeVals = [summary.deliveryHealth.onTime, summary.deliveryHealth.late];
+    if (healthGaugeCanvas) {
+      if (healthGaugeChart) {
+        healthGaugeChart.data.datasets[0].data = gaugeVals;
+        healthGaugeChart.update();
+      } else {
+        healthGaugeChart = new Chart(healthGaugeCanvas, {
+          type: 'doughnut',
+          data: {
+            labels: ['No Prazo', 'Com Atraso'],
+            datasets: [{
+              data: gaugeVals,
+              backgroundColor: ['#10B981', '#F97316'],
+              borderWidth: 0,
+              circumference: 180,
+              rotation: -90
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '76%',
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0B1120',
+                borderColor: '#10B981',
+                borderWidth: 1.5,
+                titleColor: '#FFFFFF',
+                bodyColor: '#E2E8F0',
+                callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.raw} tarefas` }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    if (bottlenecksList && Array.isArray(summary.bottlenecks)) {
+      if (summary.bottlenecks.length === 0) {
+        bottlenecksList.innerHTML = `
+          <div class="bottleneck-item">
+            <div>
+              <div class="bottleneck-task-name">Nenhum gargalo crítico encontrado</div>
+              <span class="bottleneck-tag">Todas as entregas em dia</span>
+            </div>
+            <span class="bottleneck-due">OK</span>
+          </div>
+        `;
+      } else {
+        bottlenecksList.innerHTML = summary.bottlenecks.slice(0, 3).map(item => `
+          <div class="bottleneck-item ${item.urgent ? 'urgent' : ''}">
+            <div>
+              <div class="bottleneck-task-name">${escapeHtml(item.title)}</div>
+              <span class="bottleneck-tag">${escapeHtml(item.tag)}${item.assignee ? ` • ${escapeHtml(item.assignee)}` : ''}</span>
+            </div>
+            <span class="bottleneck-due">${escapeHtml(item.dueLabel)}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    // 5. Linha do Tempo de Entregas
+    const timelineCanvas = document.getElementById('timelineLineChart');
+    if (timelineCanvas && summary.timeline) {
+      const maxVal = Math.max(10, ...summary.timeline.completed, ...summary.timeline.newDemands) + 4;
+      if (timelineLineChart) {
+        timelineLineChart.data.labels = summary.timeline.labels;
+        timelineLineChart.data.datasets[0].data = summary.timeline.completed;
+        timelineLineChart.data.datasets[1].data = summary.timeline.newDemands;
+        timelineLineChart.options.scales.y.max = maxVal;
+        timelineLineChart.update();
+      } else {
+        timelineLineChart = new Chart(timelineCanvas, {
+          type: 'line',
+          data: {
+            labels: summary.timeline.labels,
+            datasets: [
+              {
+                label: 'Tarefas Concluídas',
+                data: summary.timeline.completed,
+                borderColor: '#10B981',
+                backgroundColor: 'rgba(16, 185, 129, 0.18)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.35,
+                pointRadius: 5,
+                pointBackgroundColor: '#34D399',
+                pointBorderColor: '#059669',
+                pointBorderWidth: 2
+              },
+              {
+                label: 'Novas Demandas (API)',
+                data: summary.timeline.newDemands,
+                borderColor: '#3B82F6',
+                borderWidth: 2.5,
+                borderDash: [5, 5],
+                tension: 0.35,
+                pointRadius: 4,
+                pointBackgroundColor: '#60A5FA',
+                pointBorderColor: '#1D4ED8',
+                fill: false
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: {
+                position: 'top',
+                align: 'end',
+                labels: { boxWidth: 12, usePointStyle: true, color: '#FFFFFF', font: { weight: '600' } }
+              },
+              tooltip: {
+                backgroundColor: '#0B1120',
+                borderColor: '#3B82F6',
+                borderWidth: 1.5,
+                titleColor: '#FFFFFF',
+                bodyColor: '#E2E8F0',
+                padding: 10,
+                cornerRadius: 8
+              }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                max: maxVal,
+                grid: { color: 'rgba(255, 255, 255, 0.08)' },
+                ticks: { color: '#94A3B8' }
+              },
+              x: {
+                grid: { display: false },
+                ticks: { color: '#CBD5E1', font: { weight: '600' } }
+              }
+            }
+          }
+        });
+      }
+    }
   }
 
-  // --------------------------------------------------------------------------
-  // 2. PAINEL DE CARGA POR DISCIPLINA / TAG (GRÁFICO DE BARRAS HORIZONTAL)
-  // --------------------------------------------------------------------------
-  const disciplineCanvas = document.getElementById('disciplineBarChart');
-  if (disciplineCanvas) {
-    const disciplineData = {
-      labels: [
-        'Fontend',
-        'Refatoração',
-        'Banco de Dados',
-        'Requisitos',
-        'Backend'
-      ],
-      datasets: [{
-        label: 'Quantidade de Tarefas',
-        data: [12, 9, 7, 5, 3], // Exemplo explícito: Matemática (12), História (3)
-        backgroundColor: [
-          '#3B82F6', // Azul Royal
-          '#10B981', // Verde Esmeralda
-          '#F97316', // Laranja Quente
-          '#60A5FA', // Azul Claro
-          '#34D399'  // Menta / Esmeralda Claro
-        ],
-        borderRadius: 6,
-        barPercentage: 0.65
-      }]
-    };
-
-    new Chart(disciplineCanvas, {
-      type: 'bar',
-      data: disciplineData,
-      options: {
-        indexAxis: 'y',
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            display: false
-          },
-          tooltip: {
-            backgroundColor: '#0B1120',
-            borderColor: '#10B981',
-            borderWidth: 1.5,
-            titleColor: '#FFFFFF',
-            bodyColor: '#E2E8F0',
-            padding: 10,
-            cornerRadius: 8,
-            callbacks: {
-              label: (context) => ` ${context.parsed.x} tarefas vinculadas a esta tag`
-            }
-          }
-        },
-        scales: {
-          x: {
-            beginAtZero: true,
-            max: 14,
-            grid: {
-              color: 'rgba(255, 255, 255, 0.08)'
-            },
-            ticks: {
-              color: '#94A3B8',
-              stepSize: 2,
-              font: { weight: '600' }
-            }
-          },
-          y: {
-            grid: {
-              display: false
-            },
-            ticks: {
-              color: '#FFFFFF',
-              font: { weight: '700' }
-            }
-          }
-        }
-      }
-    });
-  }
-
-  // --------------------------------------------------------------------------
-  // 3. PAINEL DE SAÚDE DAS ENTREGAS: VELOCÍMETRO / GAUGE SEMICIRCULAR
-  // --------------------------------------------------------------------------
-  const healthGaugeCanvas = document.getElementById('healthGaugeChart');
-  if (healthGaugeCanvas) {
-    const gaugeData = {
-      labels: ['No Prazo', 'Com Atraso'],
-      datasets: [{
-        data: [30, 5],
-        backgroundColor: [
-          '#10B981', // Verde Esmeralda (No Prazo)
-          '#F97316'  // Laranja Quente (Com Atraso)
-        ],
-        borderWidth: 0,
-        circumference: 180,
-        rotation: -90
-      }]
-    };
-
-    new Chart(healthGaugeCanvas, {
-      type: 'doughnut',
-      data: gaugeData,
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '76%',
-        plugins: {
-          legend: {
-            display: false
-          },
-          tooltip: {
-            backgroundColor: '#0B1120',
-            borderColor: '#10B981',
-            borderWidth: 1.5,
-            titleColor: '#FFFFFF',
-            bodyColor: '#E2E8F0',
-            callbacks: {
-              label: (ctx) => ` ${ctx.label}: ${ctx.raw} tarefas`
-            }
-          }
-        }
-      }
-    });
-  }
-
-  // --------------------------------------------------------------------------
-  // 4. PAINEL DE HISTÓRICO E LINHA DO TEMPO (EVOLUÇÃO TEMPORAL)
-  // --------------------------------------------------------------------------
-  const timelineCanvas = document.getElementById('timelineLineChart');
-  if (timelineCanvas) {
-    const timelineData = {
-      labels: ['Semana 1', 'Semana 2', 'Semana 3', 'Semana 4 (Atual)'],
-      datasets: [
-        {
-          label: 'Tarefas Concluídas',
-          data: [6, 11, 15, 10],
-          borderColor: '#10B981',
-          backgroundColor: 'rgba(16, 185, 129, 0.18)',
-          borderWidth: 3,
-          fill: true,
-          tension: 0.35,
-          pointRadius: 5,
-          pointBackgroundColor: '#34D399',
-          pointBorderColor: '#059669',
-          pointBorderWidth: 2
-        },
-        {
-          label: 'Novas Demandas (Gaio)',
-          data: [8, 14, 12, 11],
-          borderColor: '#3B82F6',
-          borderWidth: 2.5,
-          borderDash: [5, 5],
-          tension: 0.35,
-          pointRadius: 4,
-          pointBackgroundColor: '#60A5FA',
-          pointBorderColor: '#1D4ED8',
-          fill: false
-        }
-      ]
-    };
-
-    new Chart(timelineCanvas, {
-      type: 'line',
-      data: timelineData,
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: {
-          mode: 'index',
-          intersect: false
-        },
-        plugins: {
-          legend: {
-            position: 'top',
-            align: 'end',
-            labels: {
-              boxWidth: 12,
-              usePointStyle: true,
-              color: '#FFFFFF',
-              font: { weight: '600' }
-            }
-          },
-          tooltip: {
-            backgroundColor: '#0B1120',
-            borderColor: '#3B82F6',
-            borderWidth: 1.5,
-            titleColor: '#FFFFFF',
-            bodyColor: '#E2E8F0',
-            padding: 10,
-            cornerRadius: 8
-          }
-        },
-        scales: {
-          y: {
-            beginAtZero: true,
-            max: 18,
-            grid: {
-              color: 'rgba(255, 255, 255, 0.08)'
-            },
-            ticks: {
-              color: '#94A3B8',
-              stepSize: 3
-            }
-          },
-          x: {
-            grid: {
-              display: false
-            },
-            ticks: {
-              color: '#CBD5E1',
-              font: { weight: '600' }
-            }
-          }
-        }
-      }
-    });
+  async function loadKanbanData() {
+    if (!window.PapagaioAPI) return;
+    try {
+      const summary = await window.PapagaioAPI.getKanbanSummary();
+      renderKanbanCharts(summary);
+    } catch (err) {
+      console.warn('[PAPAGaio] Erro ao carregar Kanban do backend:', err.message);
+    }
   }
 
   // ==========================================================================
-  // MÓDULO DE TELEMETRIA & MONITORAMENTO DE APLICAÇÕES (ESTILO DRIVY)
-  // Requisitos: Gráfico de uso de memória RAM / CPU de cada aplicação,
-  // filtro de tempo (Dia, Semana, Mês, Ano), Máximo, Mínimo e Média.
+  // ALTERNADOR DE VISÕES (TELEMETRIA VS KANBAN)
   // ==========================================================================
-
-  // Elementos do Alternador de Visões (Telemetria vs Kanban)
   const btnTabTelemetry = document.getElementById('btnTabTelemetry');
   const btnTabKanban = document.getElementById('btnTabKanban');
   const viewTelemetry = document.getElementById('viewTelemetry');
   const viewKanban = document.getElementById('viewKanban');
 
-  // Alternador de Visões com persistência
   function switchDashboardView(targetView) {
     if (targetView === 'kanban') {
       if (btnTabKanban) {
@@ -780,6 +744,7 @@
       if (viewKanban) viewKanban.classList.add('active');
       if (viewTelemetry) viewTelemetry.classList.remove('active');
       localStorage.setItem('papagaio_active_view', 'kanban');
+      loadKanbanData();
     } else {
       if (btnTabTelemetry) {
         btnTabTelemetry.classList.add('active');
@@ -793,260 +758,34 @@
       if (viewKanban) viewKanban.classList.remove('active');
       localStorage.setItem('papagaio_active_view', 'telemetry');
 
-      // Garante redimensionamento suave do gráfico de telemetria
       if (window.telemetryChartInstance) {
         setTimeout(() => window.telemetryChartInstance.resize(), 60);
       }
     }
   }
 
-  if (btnTabTelemetry) {
-    btnTabTelemetry.addEventListener('click', () => switchDashboardView('telemetry'));
-  }
-  if (btnTabKanban) {
-    btnTabKanban.addEventListener('click', () => switchDashboardView('kanban'));
-  }
+  if (btnTabTelemetry) btnTabTelemetry.addEventListener('click', () => switchDashboardView('telemetry'));
+  if (btnTabKanban) btnTabKanban.addEventListener('click', () => switchDashboardView('kanban'));
 
-  // Restaura visão inicial
-  const savedView = localStorage.getItem('papagaio_active_view') || 'telemetry';
-  switchDashboardView(savedView);
-
-  // --------------------------------------------------------------------------
-  // DADOS E ESTRUTURA METODOLÓGICA DAS APLICAÇÕES E TELEMETRIA
-  // --------------------------------------------------------------------------
-  const APPS_METADATA = {
-    all: {
-      id: 'all',
-      name: 'Todas as Aplicações',
-      fullName: 'Todas as Aplicações (Visão Consolidada)',
-      icon: '🌐',
-      tech: 'Cluster Geral • 5 Serviços Ativos',
-      port: 'Load Balancer :443',
-      ramCapacityGB: 32.0
-    },
-    api: {
-      id: 'api',
-      name: 'Gaio Core API',
-      fullName: 'Gaio Core API (FastAPI / Python)',
-      icon: '⚡',
-      tech: 'Python 3.12 / FastAPI • Uvicorn',
-      port: 'Interno :8000',
-      ramCapacityGB: 8.0
-    },
-    db: {
-      id: 'db',
-      name: 'PostgreSQL DB',
-      fullName: 'PostgreSQL Database Cluster',
-      icon: '🐘',
-      tech: 'PostgreSQL 16.2 • PgBouncer Pool',
-      port: 'Interno :5432',
-      ramCapacityGB: 12.0
-    },
-    auth: {
-      id: 'auth',
-      name: 'Gaio Auth & SSO',
-      fullName: 'Gaio Auth & SSO Service',
-      icon: '🔐',
-      tech: 'Go 1.22 • OAuth2 / JWT Engine',
-      port: 'Interno :8080',
-      ramCapacityGB: 4.0
-    },
-    frontend: {
-      id: 'frontend',
-      name: 'Frontend Web',
-      fullName: 'Frontend Web Server (Node.js)',
-      icon: '💻',
-      tech: 'Node.js 20 • Nginx Reverse Proxy',
-      port: 'Público :3000',
-      ramCapacityGB: 4.0
-    },
-    worker: {
-      id: 'worker',
-      name: 'Worker Jobs',
-      fullName: 'Worker Jobs & Celery Queue',
-      icon: '⚙️',
-      tech: 'Celery • Redis 7.2 Broker Queue',
-      port: 'Assíncrono :6379',
-      ramCapacityGB: 4.0
-    }
-  };
-
-  // Séries temporais realistas para cada período e aplicação
-  // Períodos: 'dia', 'semana', 'mes', 'ano'
-  const TELEMETRY_DATA_REPOSITORY = {
-    labels: {
-      dia: ['00:00', '02:00', '04:00', '06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00', '24:00'],
-      semana: ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'],
-      mes: ['Semana 1', 'Semana 2', 'Semana 3', 'Semana 4'],
-      ano: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
-    },
-    series: {
-      api: {
-        dia: {
-          cpu: [15.2, 12.8, 14.0, 18.5, 42.1, 65.4, 78.2, 84.6, 72.0, 58.3, 49.1, 32.5, 22.0],
-          ramGB: [2.8, 2.7, 2.8, 3.1, 4.8, 6.2, 7.1, 7.4, 6.5, 5.6, 4.9, 3.8, 3.2]
-        },
-        semana: {
-          cpu: [68.4, 74.2, 79.8, 84.6, 62.1, 38.5, 29.2],
-          ramGB: [5.8, 6.5, 7.0, 7.4, 5.9, 3.9, 3.1]
-        },
-        mes: {
-          cpu: [62.4, 71.8, 68.9, 74.5],
-          ramGB: [5.6, 6.4, 6.1, 6.8]
-        },
-        ano: {
-          cpu: [48.2, 53.1, 64.0, 70.2, 75.8, 81.4, 79.0, 84.6, 78.2, 72.1, 69.4, 62.0],
-          ramGB: [4.2, 4.6, 5.5, 6.2, 6.8, 7.2, 7.0, 7.4, 6.9, 6.3, 6.0, 5.4]
-        }
-      },
-      db: {
-        dia: {
-          cpu: [18.4, 16.2, 15.0, 19.8, 48.2, 72.5, 82.1, 88.9, 76.4, 64.2, 52.8, 36.1, 24.5],
-          ramGB: [5.2, 5.1, 5.2, 5.8, 8.4, 10.1, 11.2, 11.6, 10.5, 9.4, 8.2, 6.8, 5.9]
-        },
-        semana: {
-          cpu: [72.1, 78.6, 83.4, 88.9, 69.5, 41.2, 32.0],
-          ramGB: [9.4, 10.3, 11.0, 11.6, 9.8, 6.8, 5.6]
-        },
-        mes: {
-          cpu: [67.5, 76.2, 73.1, 80.4],
-          ramGB: [8.9, 10.2, 9.7, 10.8]
-        },
-        ano: {
-          cpu: [51.0, 56.4, 68.2, 75.1, 80.4, 86.2, 84.1, 88.9, 83.2, 76.8, 73.2, 65.4],
-          ramGB: [6.8, 7.4, 8.8, 9.9, 10.6, 11.4, 11.0, 11.6, 10.8, 9.8, 9.4, 8.5]
-        }
-      },
-      auth: {
-        dia: {
-          cpu: [8.5, 6.2, 7.1, 11.4, 28.6, 44.2, 52.1, 58.4, 49.2, 39.8, 31.4, 20.2, 12.0],
-          ramGB: [1.1, 1.0, 1.1, 1.3, 2.2, 2.9, 3.3, 3.6, 3.1, 2.7, 2.3, 1.8, 1.4]
-        },
-        semana: {
-          cpu: [46.8, 51.4, 55.2, 58.4, 42.1, 24.5, 18.2],
-          ramGB: [2.8, 3.1, 3.4, 3.6, 2.9, 1.9, 1.5]
-        },
-        mes: {
-          cpu: [42.1, 49.8, 46.5, 51.2],
-          ramGB: [2.6, 3.1, 2.9, 3.3]
-        },
-        ano: {
-          cpu: [31.2, 35.8, 43.1, 48.6, 52.4, 57.0, 55.2, 58.4, 54.1, 49.2, 45.8, 39.5],
-          ramGB: [1.8, 2.1, 2.6, 3.0, 3.2, 3.5, 3.4, 3.6, 3.3, 3.0, 2.8, 2.4]
-        }
-      },
-      frontend: {
-        dia: {
-          cpu: [10.2, 8.1, 9.0, 14.2, 35.4, 52.8, 62.4, 69.1, 57.8, 46.2, 38.1, 24.5, 15.0],
-          ramGB: [1.4, 1.3, 1.4, 1.7, 2.6, 3.2, 3.5, 3.8, 3.3, 2.9, 2.5, 2.0, 1.6]
-        },
-        semana: {
-          cpu: [55.2, 61.4, 66.8, 69.1, 50.4, 31.2, 23.8],
-          ramGB: [3.0, 3.3, 3.6, 3.8, 3.1, 2.2, 1.8]
-        },
-        mes: {
-          cpu: [49.5, 58.2, 54.1, 61.0],
-          ramGB: [2.8, 3.4, 3.1, 3.5]
-        },
-        ano: {
-          cpu: [37.4, 42.5, 51.0, 58.2, 62.4, 67.8, 65.9, 69.1, 64.8, 59.2, 54.6, 47.1],
-          ramGB: [2.1, 2.4, 2.9, 3.3, 3.5, 3.7, 3.6, 3.8, 3.5, 3.2, 3.0, 2.6]
-        }
-      },
-      worker: {
-        dia: {
-          cpu: [22.4, 18.5, 16.0, 24.1, 52.8, 68.4, 76.2, 82.0, 71.4, 59.8, 48.2, 35.1, 28.0],
-          ramGB: [1.6, 1.5, 1.5, 1.9, 2.9, 3.4, 3.7, 3.9, 3.5, 3.1, 2.7, 2.2, 1.8]
-        },
-        semana: {
-          cpu: [65.4, 71.8, 78.2, 82.0, 61.2, 39.4, 31.0],
-          ramGB: [3.2, 3.5, 3.8, 3.9, 3.3, 2.4, 1.9]
-        },
-        mes: {
-          cpu: [58.9, 68.4, 64.2, 72.1],
-          ramGB: [3.0, 3.6, 3.3, 3.7]
-        },
-        ano: {
-          cpu: [44.8, 49.2, 60.1, 68.4, 73.2, 79.5, 77.1, 82.0, 76.8, 71.0, 67.2, 58.4],
-          ramGB: [2.4, 2.7, 3.2, 3.5, 3.7, 3.9, 3.8, 3.9, 3.7, 3.4, 3.2, 2.8]
-        }
-      }
-    }
-  };
-
-  // Função para computar a série consolidada 'all' (Todas as Aplicações no Cluster)
-  function getConsolidatedSeries(period) {
-    const appKeys = ['api', 'db', 'auth', 'frontend', 'worker'];
-    const sampleLength = TELEMETRY_DATA_REPOSITORY.labels[period].length;
-    
-    const cpuConsolidated = [];
-    const ramGBConsolidated = [];
-
-    for (let i = 0; i < sampleLength; i++) {
-      let sumCpu = 0;
-      let sumRamGB = 0;
-
-      appKeys.forEach(key => {
-        sumCpu += TELEMETRY_DATA_REPOSITORY.series[key][period].cpu[i];
-        sumRamGB += TELEMETRY_DATA_REPOSITORY.series[key][period].ramGB[i];
-      });
-
-      // Média de CPU do cluster (ponderada pelos 16 vCPUs)
-      const avgCpu = Math.round((sumCpu / appKeys.length) * 10) / 10;
-      // Soma direta de RAM alocada de todas as aplicações (máx 32 GB)
-      const totalRam = Math.round(sumRamGB * 10) / 10;
-
-      cpuConsolidated.push(avgCpu);
-      ramGBConsolidated.push(totalRam);
-    }
-
-    return {
-      cpu: cpuConsolidated,
-      ramGB: ramGBConsolidated
-    };
-  }
-
-  // Obter dados dinâmicos de qualquer aplicação e período
-  function getTelemetryDataset(appId, period) {
-    if (appId === 'all') {
-      return getConsolidatedSeries(period);
-    }
-    return TELEMETRY_DATA_REPOSITORY.series[appId][period];
-  }
-
-  // --------------------------------------------------------------------------
-  // CÁLCULO DINÂMICO DE MÁXIMO, MÍNIMO E MÉDIA (CPU & RAM)
-  // --------------------------------------------------------------------------
-  function calculateMetrics(dataArray) {
-    if (!dataArray || dataArray.length === 0) {
-      return { min: 0, max: 0, avg: 0 };
-    }
-    const min = Math.min(...dataArray);
-    const max = Math.max(...dataArray);
-    const sum = dataArray.reduce((acc, val) => acc + val, 0);
-    const avg = sum / dataArray.length;
-
-    return {
-      min: Math.round(min * 10) / 10,
-      max: Math.round(max * 10) / 10,
-      avg: Math.round(avg * 10) / 10
-    };
-  }
-
-  // Estado atual dos controles
+  // ==========================================================================
+  // MÓDULO DE TELEMETRIA & INGESTÃO DE DADOS (BACKEND SQLITE + APIS PÚBLICAS)
+  // ==========================================================================
   let currentPeriod = 'dia';        // 'dia' | 'semana' | 'mes' | 'ano'
   let currentAppId = 'all';         // 'all' | 'api' | 'db' | 'auth' | 'frontend' | 'worker'
-  let currentMetricMode = 'both';    // 'both' | 'cpu' | 'ram'
+  let currentMetricMode = 'both';   // 'both' | 'cpu' | 'ram' | 'users'
+  let lastTelemetryPayload = null;
 
-  // Elementos DOM do Dashboard de Telemetria
   const telemetryAppSelect = document.getElementById('telemetryAppSelect');
   const timeFilterButtons = document.querySelectorAll('.time-filter-btn');
   const metricToggleButtons = document.querySelectorAll('.metric-toggle-btn');
   const btnLiveSimulate = document.getElementById('btnLiveSimulate');
+  const btnSyncKanban = document.getElementById('btnSyncKanban');
 
-  // Elementos dos Cards de Estatísticas
+  const apiProviderBadge = document.getElementById('apiProviderBadge');
+  const dbSamplesBadge = document.getElementById('dbSamplesBadge');
   const telemetryActiveFilterBadge = document.getElementById('telemetryActiveFilterBadge');
   const chartActiveScopeText = document.getElementById('chartActiveScopeText');
+  const ramCapacityBadge = document.getElementById('ramCapacityBadge');
 
   const cpuStatMin = document.getElementById('cpuStatMin');
   const cpuStatAvg = document.getElementById('cpuStatAvg');
@@ -1059,7 +798,15 @@
   const ramStatMax = document.getElementById('ramStatMax');
   const ramStatMaxPct = document.getElementById('ramStatMaxPct');
 
-  // Elementos dos Tacômetros e Hardware
+  const usersStatMin = document.getElementById('usersStatMin');
+  const usersStatAvg = document.getElementById('usersStatAvg');
+  const usersStatMax = document.getElementById('usersStatMax');
+
+  const healthVerticalBar = document.getElementById('healthVerticalBar');
+  const healthScorePercent = document.getElementById('healthScorePercent');
+  const healthScoreStatus = document.getElementById('healthScoreStatus');
+  const healthScoreDesc = document.getElementById('healthScoreDesc');
+
   const cpuDialNeedle = document.getElementById('cpuDialNeedle');
   const cpuDialArc = document.getElementById('cpuDialArc');
   const cpuDialValue = document.getElementById('cpuDialValue');
@@ -1070,55 +817,37 @@
 
   const tempPointer = document.getElementById('tempPointer');
   const tempReadingText = document.getElementById('tempReadingText');
+  const liveUptimeDisplay = document.getElementById('liveUptimeDisplay');
   const liveRequestsDisplay = document.getElementById('liveRequestsDisplay');
   const liveUsersDisplay = document.getElementById('liveUsersDisplay');
-  const telemetryAppsTableBody = document.getElementById('telemetryAppsTableBody');
+  const swapUsageText = document.getElementById('swapUsageText');
+  const swapBarFill = document.getElementById('swapBarFill');
 
-  // Canvas do Gráfico de Telemetria
+  const telemetryAppsTableBody = document.getElementById('telemetryAppsTableBody');
+  const ingestionLogsTableBody = document.getElementById('ingestionLogsTableBody');
+  const ingestionSummaryBadge = document.getElementById('ingestionSummaryBadge');
+
   const telemetryCanvas = document.getElementById('telemetryChartCanvas');
   let telemetryChart = null;
 
-  // Atualização dos Dials (Tacômetros estilo Drivy - Varredura Real de 240 Graus)
-  function updateHardwareGauges(liveCpuPercent, liveRamGB, maxRamGB) {
-    const liveRamPercent = Math.min(Math.round((liveRamGB / maxRamGB) * 100), 100);
+  function updateHardwareGauges({ cpuPct, ramGB, ramCapacityGB, temperatureC, requestsPerSec, usersOnline, uptimePct, healthScore, swapUsedGB, swapTotalGB }) {
+    const safeCpu = Math.max(0, Math.min(100, Number(cpuPct) || 0));
+    const safeRamPct = Math.max(0, Math.min(100, Math.round((Number(ramGB) / Math.max(1, Number(ramCapacityGB))) * 100)));
 
-    // Tacômetro CPU (-120deg a +120deg, total 240deg de varredura clássica de velocímetro)
-    // 0% = -120deg (8h), 50% = 0deg (12h - topo), 100% = +120deg (4h)
-    const cpuAngle = -120 + (liveCpuPercent / 100) * 240;
-    if (cpuDialNeedle) {
-      cpuDialNeedle.style.transform = `rotate(${cpuAngle}deg)`;
-    }
-    if (cpuDialArc) {
-      // Comprimento do arco de 240 graus (raio 52): (240/360) * 2 * PI * 52 = 217.8
-      const arcOffset = 217.8 - (liveCpuPercent / 100) * 217.8;
-      cpuDialArc.style.strokeDashoffset = arcOffset;
-    }
-    if (cpuDialValue) {
-      cpuDialValue.textContent = `${liveCpuPercent}%`;
-    }
+    const cpuAngle = -120 + (safeCpu / 100) * 240;
+    if (cpuDialNeedle) cpuDialNeedle.style.transform = `rotate(${cpuAngle}deg)`;
+    if (cpuDialArc) cpuDialArc.style.strokeDashoffset = 217.8 - (safeCpu / 100) * 217.8;
+    if (cpuDialValue) cpuDialValue.textContent = `${Math.round(safeCpu)}%`;
 
-    // Tacômetro RAM (-120deg a +120deg, total 240deg de varredura)
-    const ramAngle = -120 + (liveRamPercent / 100) * 240;
-    if (ramDialNeedle) {
-      ramDialNeedle.style.transform = `rotate(${ramAngle}deg)`;
-    }
-    if (ramDialArc) {
-      const arcOffset = 217.8 - (liveRamPercent / 100) * 217.8;
-      ramDialArc.style.strokeDashoffset = arcOffset;
-    }
-    if (ramDialValue) {
-      ramDialValue.textContent = `${liveRamPercent}%`;
-    }
+    const ramAngle = -120 + (safeRamPct / 100) * 240;
+    if (ramDialNeedle) ramDialNeedle.style.transform = `rotate(${ramAngle}deg)`;
+    if (ramDialArc) ramDialArc.style.strokeDashoffset = 217.8 - (safeRamPct / 100) * 217.8;
+    if (ramDialValue) ramDialValue.textContent = `${safeRamPct}%`;
 
-    // Temperatura de Operação da CPU (Escala linear milimetricamente alinhada: 20°C a 100°C)
-    // 20°C = 0%, 40°C = 25%, 60°C = 50%, 80°C = 75%, 100°C = 100%
-    const MIN_TEMP = 20;
-    const MAX_TEMP = 100;
-    const dynamicTemp = Math.round(34 + (liveCpuPercent * 0.32));
-
+    const dynamicTemp = Math.round(Number(temperatureC) || (34 + safeCpu * 0.32));
     if (tempPointer) {
-      const clamped = Math.min(Math.max(dynamicTemp, MIN_TEMP), MAX_TEMP);
-      const sliderPct = ((clamped - MIN_TEMP) / (MAX_TEMP - MIN_TEMP)) * 100;
+      const clamped = Math.min(Math.max(dynamicTemp, 20), 100);
+      const sliderPct = ((clamped - 20) / 80) * 100;
       tempPointer.style.left = `${sliderPct.toFixed(2)}%`;
     }
 
@@ -1137,97 +866,111 @@
       }
       tempReadingText.innerHTML = `<span style="color: ${statusColor};">${dynamicTemp}°C • ${tempStatus}</span>`;
     }
+
+    if (liveUptimeDisplay && uptimePct !== undefined) {
+      liveUptimeDisplay.textContent = `${Number(uptimePct).toFixed(2)}%`;
+    }
+    if (liveRequestsDisplay && requestsPerSec !== undefined) {
+      liveRequestsDisplay.textContent = `${Number(requestsPerSec).toLocaleString('pt-BR')} req/s`;
+    }
+    if (liveUsersDisplay && usersOnline !== undefined) {
+      liveUsersDisplay.textContent = `${Number(usersOnline).toLocaleString('pt-BR')} online`;
+    }
+
+    if (healthScore !== undefined) {
+      const score = Math.max(0, Math.min(100, Math.round(healthScore)));
+      if (healthScorePercent) healthScorePercent.textContent = `${score}%`;
+      if (healthScoreStatus) {
+        healthScoreStatus.textContent = score >= 90 ? 'Excelente' : score >= 75 ? 'Estável' : 'Atenção';
+      }
+      if (healthVerticalBar) {
+        const activeSegments = Math.round(score / 10);
+        const segs = healthVerticalBar.querySelectorAll('.health-segment');
+        segs.forEach((seg, idx) => {
+          // Segmentos do fundo para o topo
+          const fromBottom = segs.length - idx;
+          seg.classList.toggle('active', fromBottom <= activeSegments);
+        });
+      }
+    }
+
+    if (swapUsedGB !== undefined && swapTotalGB !== undefined) {
+      const swapPct = Math.min(100, Math.round((swapUsedGB / swapTotalGB) * 100));
+      if (swapUsageText) swapUsageText.textContent = `${swapUsedGB} GB / ${swapTotalGB.toFixed(1)} GB (${swapPct}%)`;
+      if (swapBarFill) swapBarFill.style.width = `${swapPct}%`;
+    }
   }
 
-  // Renderização da Tabela de Aplicações Monitoradas
-  function renderApplicationsTable(period) {
-    if (!telemetryAppsTableBody) return;
+  function renderApplicationsTable(rows) {
+    if (!telemetryAppsTableBody || !Array.isArray(rows)) return;
 
-    const appKeys = ['api', 'db', 'auth', 'frontend', 'worker'];
-    let html = '';
-
-    appKeys.forEach(key => {
-      const meta = APPS_METADATA[key];
-      const data = TELEMETRY_DATA_REPOSITORY.series[key][period];
-      
-      const cpuMetrics = calculateMetrics(data.cpu);
-      const ramMetrics = calculateMetrics(data.ramGB);
-
-      // Último ponto registrado como leitura ao vivo
-      const currentCpu = data.cpu[data.cpu.length - 1];
-      const currentRam = data.ramGB[data.ramGB.length - 1];
-      const currentRamPct = Math.round((currentRam / meta.ramCapacityGB) * 100);
-
-      html += `
-        <tr>
-          <td>
-            <div class="app-identity-cell">
-              <div class="app-icon-badge">${meta.icon}</div>
-              <div class="app-name-block">
-                <span class="app-name-main">${meta.name}</span>
-                <span class="app-tech-sub">${meta.tech}</span>
-              </div>
+    telemetryAppsTableBody.innerHTML = rows.map(app => `
+      <tr>
+        <td>
+          <div class="app-identity-cell">
+            <div class="app-icon-badge">${escapeHtml(app.icon)}</div>
+            <div class="app-name-block">
+              <span class="app-name-main">${escapeHtml(app.name)}</span>
+              <span class="app-tech-sub">${escapeHtml(app.tech)}</span>
             </div>
-          </td>
-          <td>
-            <span class="status-pill-online">
-              <span class="server-status-dot"></span>
-              Ativo
-            </span>
-          </td>
-          <td>
-            <div class="live-bar-wrapper">
-              <span style="font-weight: 700; color: #FFFFFF; font-size: 0.85rem; min-width: 42px;">${currentCpu}%</span>
-              <div class="live-bar-track">
-                <div class="live-bar-fill-cpu" style="width: ${currentCpu}%;"></div>
-              </div>
+          </div>
+        </td>
+        <td>
+          <span class="status-pill-online">
+            <span class="server-status-dot"></span>
+            ${app.status === 'degraded' ? 'Fallback' : 'Ativo'}
+          </span>
+        </td>
+        <td>
+          <div class="live-bar-wrapper">
+            <span style="font-weight: 700; color: #FFFFFF; font-size: 0.85rem; min-width: 44px;">${app.currentCpu}%</span>
+            <div class="live-bar-track">
+              <div class="live-bar-fill-cpu" style="width: ${Math.min(100, app.currentCpu)}%;"></div>
             </div>
-          </td>
-          <td>
-            <div class="live-bar-wrapper">
-              <span style="font-weight: 700; color: #C084FC; font-size: 0.85rem; min-width: 60px;">${currentRam} GB</span>
-              <div class="live-bar-track">
-                <div class="live-bar-fill-ram" style="width: ${currentRamPct}%;"></div>
-              </div>
+          </div>
+        </td>
+        <td>
+          <div class="live-bar-wrapper">
+            <span style="font-weight: 700; color: #C084FC; font-size: 0.85rem; min-width: 62px;">${app.currentRamGB} GB</span>
+            <div class="live-bar-track">
+              <div class="live-bar-fill-ram" style="width: ${Math.min(100, app.currentRamPct)}%;"></div>
             </div>
-          </td>
-          <td>
-            <span style="color: #34D399; font-weight: 600;">${cpuMetrics.min}%</span>
-            <span style="color: var(--text-muted); margin: 0 4px;">/</span>
-            <span style="color: #34D399; font-weight: 600;">${ramMetrics.min} GB</span>
-          </td>
-          <td>
-            <span style="color: #60A5FA; font-weight: 700;">${cpuMetrics.avg}%</span>
-            <span style="color: var(--text-muted); margin: 0 4px;">/</span>
-            <span style="color: #60A5FA; font-weight: 700;">${ramMetrics.avg} GB</span>
-          </td>
-          <td>
-            <span style="color: #F87171; font-weight: 800;">${cpuMetrics.max}%</span>
-            <span style="color: var(--text-muted); margin: 0 4px;">/</span>
-            <span style="color: #F87171; font-weight: 800;">${ramMetrics.max} GB</span>
-          </td>
-          <td>
-            <button type="button" class="btn-filter-app" data-filter-app-id="${meta.id}">
-              Filtrar no Gráfico
-            </button>
-          </td>
-        </tr>
-      `;
-    });
+          </div>
+        </td>
+        <td>
+          <span style="color: #34D399; font-weight: 600;">${app.cpu.min}%</span>
+          <span style="color: var(--text-muted); margin: 0 4px;">/</span>
+          <span style="color: #34D399; font-weight: 600;">${app.ram.min} GB</span>
+        </td>
+        <td>
+          <span style="color: #60A5FA; font-weight: 700;">${app.cpu.avg}%</span>
+          <span style="color: var(--text-muted); margin: 0 4px;">/</span>
+          <span style="color: #60A5FA; font-weight: 700;">${app.ram.avg} GB</span>
+        </td>
+        <td>
+          <span style="color: #F87171; font-weight: 800;">${app.cpu.max}%</span>
+          <span style="color: var(--text-muted); margin: 0 4px;">/</span>
+          <span style="color: #F87171; font-weight: 800;">${app.ram.max} GB</span>
+        </td>
+        <td>
+          <button type="button" class="btn-filter-app" data-filter-app-id="${escapeHtml(app.id)}">
+            Filtrar no Gráfico
+          </button>
+        </td>
+      </tr>
+    `).join('');
 
-    telemetryAppsTableBody.innerHTML = html;
-
-    // Vincula eventos nos botões de filtragem rápida da tabela
     telemetryAppsTableBody.querySelectorAll('.btn-filter-app').forEach(btn => {
       btn.addEventListener('click', () => {
         const targetApp = btn.getAttribute('data-filter-app-id');
         if (targetApp && telemetryAppSelect) {
           telemetryAppSelect.value = targetApp;
           currentAppId = targetApp;
-          updateTelemetryDashboard();
+          loadTelemetryData();
+          const chosen = rows.find(r => r.id === targetApp);
           showToast({
             title: 'Aplicação Filtrada',
-            message: `Visualizando telemetria de ${APPS_METADATA[targetApp].name}.`,
+            message: `Visualizando histórico de ${chosen ? chosen.name : targetApp}.`,
             type: 'info',
             duration: 2500
           });
@@ -1236,81 +979,13 @@
     });
   }
 
-  // --------------------------------------------------------------------------
-  // ATUALIZAÇÃO INTEGRAL DO DASHBOARD DE TELEMETRIA
-  // --------------------------------------------------------------------------
-  function updateTelemetryDashboard() {
-    const periodData = getTelemetryDataset(currentAppId, currentPeriod);
-    const labels = TELEMETRY_DATA_REPOSITORY.labels[currentPeriod];
-    const appMeta = APPS_METADATA[currentAppId];
-
-    // Calcula Máximo, Mínimo e Média de CPU
-    const cpuMetrics = calculateMetrics(periodData.cpu);
-    // Calcula Máximo, Mínimo e Média de RAM (GB)
-    const ramMetrics = calculateMetrics(periodData.ramGB);
-
-    // Capacidade de RAM em GB
-    const maxRamCapacity = appMeta.ramCapacityGB;
-
-    // Atualiza os Cards de CPU
-    if (cpuStatMin) cpuStatMin.textContent = `${cpuMetrics.min}%`;
-    if (cpuStatAvg) cpuStatAvg.textContent = `${cpuMetrics.avg}%`;
-    if (cpuStatMax) cpuStatMax.textContent = `${cpuMetrics.max}%`;
-
-    // Atualiza os Cards de RAM
-    const minRamPct = Math.round((ramMetrics.min / maxRamCapacity) * 100);
-    const avgRamPct = Math.round((ramMetrics.avg / maxRamCapacity) * 100);
-    const maxRamPct = Math.round((ramMetrics.max / maxRamCapacity) * 100);
-
-    if (ramStatMin) ramStatMin.textContent = `${ramMetrics.min} GB`;
-    if (ramStatMinPct) ramStatMinPct.textContent = `${minRamPct}% do total (${maxRamCapacity} GB)`;
-
-    if (ramStatAvg) ramStatAvg.textContent = `${ramMetrics.avg} GB`;
-    if (ramStatAvgPct) ramStatAvgPct.textContent = `${avgRamPct}% média calculada`;
-
-    if (ramStatMax) ramStatMax.textContent = `${ramMetrics.max} GB`;
-    if (ramStatMaxPct) ramStatMaxPct.textContent = `${maxRamPct}% pico alocado`;
-
-    // Atualiza Badges de Escopo
-    const periodNames = {
-      dia: 'Últimas 24 Horas (Dia)',
-      semana: 'Últimos 7 Dias (Semana)',
-      mes: 'Últimos 30 Dias (Mês)',
-      ano: 'Últimos 12 Meses (Ano)'
-    };
-    const periodLabel = periodNames[currentPeriod] || currentPeriod;
-
-    if (telemetryActiveFilterBadge) {
-      telemetryActiveFilterBadge.textContent = `Filtro: ${periodLabel} • ${appMeta.name}`;
-    }
-    if (chartActiveScopeText) {
-      chartActiveScopeText.textContent = `Amostragem: ${periodLabel} • Aplicação: ${appMeta.fullName}`;
-    }
-
-    // Leitura atual (último ponto da série temporal)
-    const currentLiveCpu = periodData.cpu[periodData.cpu.length - 1];
-    const currentLiveRamGB = periodData.ramGB[periodData.ramGB.length - 1];
-    updateHardwareGauges(currentLiveCpu, currentLiveRamGB, maxRamCapacity);
-
-    // Atualiza Tabela Geral
-    renderApplicationsTable(currentPeriod);
-
-    // Converte a série de RAM em Porcentagem para o Gráfico
-    const ramPercentSeries = periodData.ramGB.map(gb => Math.round((gb / maxRamCapacity) * 1000) / 10);
-
-    // Atualiza ou Cria a Instância do Gráfico Chart.js
-    renderTelemetryChart(labels, periodData.cpu, ramPercentSeries, periodData.ramGB, maxRamCapacity);
-  }
-
-  // --------------------------------------------------------------------------
-  // RENDERIZAÇÃO DO GRÁFICO PRINCIPAL COM CHART.JS (NEON DRIVY STYLE)
-  // --------------------------------------------------------------------------
-  function renderTelemetryChart(labels, cpuData, ramPercentData, ramGBData, maxRamCapacity) {
-    if (!telemetryCanvas) return;
+  function renderTelemetryChart(payload) {
+    if (!telemetryCanvas || !payload) return;
 
     const ctx = telemetryCanvas.getContext('2d');
+    const { labels, series, stats } = payload;
+    const maxRamCapacity = stats.ram.capacityGB;
 
-    // Gradientes luminosos
     const gradientCpu = ctx.createLinearGradient(0, 0, 0, 350);
     gradientCpu.addColorStop(0, 'rgba(0, 229, 255, 0.40)');
     gradientCpu.addColorStop(1, 'rgba(0, 229, 255, 0.00)');
@@ -1319,13 +994,17 @@
     gradientRam.addColorStop(0, 'rgba(168, 85, 247, 0.40)');
     gradientRam.addColorStop(1, 'rgba(168, 85, 247, 0.00)');
 
-    const datasets = [];
+    const gradientUsers = ctx.createLinearGradient(0, 0, 0, 350);
+    gradientUsers.addColorStop(0, 'rgba(251, 191, 36, 0.35)');
+    gradientUsers.addColorStop(1, 'rgba(251, 191, 36, 0.00)');
 
-    // Dataset CPU
+    const datasets = [];
+    const isUsersOnly = currentMetricMode === 'users';
+
     if (currentMetricMode === 'both' || currentMetricMode === 'cpu') {
       datasets.push({
         label: 'Uso de Processador (CPU %)',
-        data: cpuData,
+        data: series.cpu,
         borderColor: '#00E5FF',
         backgroundColor: gradientCpu,
         borderWidth: 3,
@@ -1340,11 +1019,10 @@
       });
     }
 
-    // Dataset RAM
     if (currentMetricMode === 'both' || currentMetricMode === 'ram') {
       datasets.push({
         label: 'Uso de Memória RAM (% alocada)',
-        data: ramPercentData,
+        data: series.ramPct,
         borderColor: '#A855F7',
         backgroundColor: gradientRam,
         borderWidth: 3,
@@ -1359,30 +1037,78 @@
       });
     }
 
+    if (isUsersOnly) {
+      datasets.push({
+        label: 'Número de Usuários Ativos',
+        data: series.users,
+        borderColor: '#FBBF24',
+        backgroundColor: gradientUsers,
+        borderWidth: 3,
+        fill: true,
+        tension: 0.35,
+        pointRadius: 4,
+        pointHoverRadius: 7,
+        pointBackgroundColor: '#FBBF24',
+        pointBorderColor: '#0B1120',
+        pointBorderWidth: 2,
+        yAxisID: 'y'
+      });
+    }
+
+    const yAxisConfig = isUsersOnly
+      ? {
+          beginAtZero: true,
+          suggestedMax: Math.max(100, Math.ceil((stats.users.max || 100) * 1.15)),
+          grid: { color: 'rgba(255, 255, 255, 0.06)' },
+          ticks: {
+            color: '#FBBF24',
+            font: { weight: '600' },
+            callback: (val) => `${val} usr`
+          }
+        }
+      : {
+          beginAtZero: true,
+          max: 100,
+          grid: { color: 'rgba(255, 255, 255, 0.06)' },
+          ticks: {
+            color: '#94A3B8',
+            font: { weight: '600' },
+            stepSize: 20,
+            callback: (val) => `${val}%`
+          }
+        };
+
+    const tooltipCallback = (context) => {
+      const value = context.parsed.y;
+      const dataIndex = context.dataIndex;
+      if (context.dataset.label.includes('CPU')) {
+        return ` ⚡ CPU: ${value}% utilizado`;
+      }
+      if (context.dataset.label.includes('Usuários')) {
+        return ` 👥 Usuários: ${Number(value).toLocaleString('pt-BR')} ativos`;
+      }
+      const gbVal = series.ramGB ? series.ramGB[dataIndex] : (value * maxRamCapacity / 100).toFixed(1);
+      return ` 💾 RAM: ${value}% (${gbVal} GB / ${maxRamCapacity} GB)`;
+    };
+
     if (telemetryChart) {
       telemetryChart.data.labels = labels;
       telemetryChart.data.datasets = datasets;
+      telemetryChart.options.scales.y = yAxisConfig;
+      telemetryChart.options.plugins.tooltip.callbacks.label = tooltipCallback;
       telemetryChart.update();
       return;
     }
 
     telemetryChart = new Chart(telemetryCanvas, {
       type: 'line',
-      data: {
-        labels: labels,
-        datasets: datasets
-      },
+      data: { labels, datasets },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        interaction: {
-          mode: 'index',
-          intersect: false
-        },
+        interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: {
-            display: false // Usamos a legenda customizada com badges estilizados
-          },
+          legend: { display: false },
           tooltip: {
             backgroundColor: '#0B1120',
             borderColor: '#3B82F6',
@@ -1393,44 +1119,14 @@
             bodyColor: '#E2E8F0',
             padding: 12,
             cornerRadius: 8,
-            callbacks: {
-              label: function (context) {
-                const datasetIndex = context.datasetIndex;
-                const value = context.parsed.y;
-                const dataIndex = context.dataIndex;
-
-                if (context.dataset.label.includes('CPU')) {
-                  return ` ⚡ CPU: ${value}% utilizado`;
-                } else {
-                  const gbVal = ramGBData ? ramGBData[dataIndex] : (value * maxRamCapacity / 100).toFixed(1);
-                  return ` 💾 RAM: ${value}% (${gbVal} GB / ${maxRamCapacity} GB)`;
-                }
-              }
-            }
+            callbacks: { label: tooltipCallback }
           }
         },
         scales: {
-          y: {
-            beginAtZero: true,
-            max: 100,
-            grid: {
-              color: 'rgba(255, 255, 255, 0.06)'
-            },
-            ticks: {
-              color: '#94A3B8',
-              font: { weight: '600' },
-              stepSize: 20,
-              callback: (val) => `${val}%`
-            }
-          },
+          y: yAxisConfig,
           x: {
-            grid: {
-              color: 'rgba(255, 255, 255, 0.04)'
-            },
-            ticks: {
-              color: '#CBD5E1',
-              font: { weight: '600' }
-            }
+            grid: { color: 'rgba(255, 255, 255, 0.04)' },
+            ticks: { color: '#CBD5E1', font: { weight: '600' } }
           }
         }
       }
@@ -1439,122 +1135,236 @@
     window.telemetryChartInstance = telemetryChart;
   }
 
-  // --------------------------------------------------------------------------
-  // EVENTOS DE INTERAÇÃO DOS FILTROS E CONTROLES
-  // --------------------------------------------------------------------------
+  function applyTelemetryPayload(payload) {
+    lastTelemetryPayload = payload;
+    const { application, periodLabel, stats, live, applicationsTable, meta } = payload;
 
-  // 1. Filtros de Período de Tempo: Dia, Semana, Mês, Ano
+    // Badges do topo
+    if (apiProviderBadge && meta) {
+      const label = meta.provider === 'gaio'
+        ? 'Gaio Oficial API'
+        : `Public APIs${meta.weather ? ` • UEG ${meta.weather.temperatureC}°C` : ''}`;
+      apiProviderBadge.textContent = label;
+    }
+    if (dbSamplesBadge && meta) {
+      dbSamplesBadge.textContent = `SQLite • ${Number(meta.totalStoredSamples || 0).toLocaleString('pt-BR')} registros`;
+    }
+
+    // Cards CPU
+    if (cpuStatMin) cpuStatMin.textContent = `${stats.cpu.min}%`;
+    if (cpuStatAvg) cpuStatAvg.textContent = `${stats.cpu.avg}%`;
+    if (cpuStatMax) cpuStatMax.textContent = `${stats.cpu.max}%`;
+
+    // Cards RAM
+    if (ramCapacityBadge) ramCapacityBadge.textContent = `Capacidade Total: ${stats.ram.capacityGB} GB`;
+    if (ramStatMin) ramStatMin.textContent = `${stats.ram.min} GB`;
+    if (ramStatMinPct) ramStatMinPct.textContent = `${stats.ram.minPct}% do total (${stats.ram.capacityGB} GB)`;
+    if (ramStatAvg) ramStatAvg.textContent = `${stats.ram.avg} GB`;
+    if (ramStatAvgPct) ramStatAvgPct.textContent = `${stats.ram.avgPct}% média calculada`;
+    if (ramStatMax) ramStatMax.textContent = `${stats.ram.max} GB`;
+    if (ramStatMaxPct) ramStatMaxPct.textContent = `${stats.ram.maxPct}% pico alocado`;
+
+    // Cards Número de Usuários (Requisito: min, média, máximo)
+    if (usersStatMin) usersStatMin.textContent = Number(stats.users.min).toLocaleString('pt-BR');
+    if (usersStatAvg) usersStatAvg.textContent = Number(stats.users.avg).toLocaleString('pt-BR');
+    if (usersStatMax) usersStatMax.textContent = Number(stats.users.max).toLocaleString('pt-BR');
+
+    if (telemetryActiveFilterBadge) {
+      telemetryActiveFilterBadge.textContent = `Filtro: ${periodLabel} • ${application.name}`;
+    }
+    if (chartActiveScopeText) {
+      chartActiveScopeText.textContent = `Amostragem: ${periodLabel} • Aplicação: ${application.fullName}`;
+    }
+
+    if (healthScoreDesc && meta && meta.lastSyncAt) {
+      const syncTime = new Date(meta.lastSyncAt).toLocaleTimeString('pt-BR');
+      healthScoreDesc.textContent = `Última ingestão de APIs às ${syncTime} (${meta.provider.toUpperCase()}).`;
+    }
+
+    updateHardwareGauges({
+      cpuPct: live.cpuPct,
+      ramGB: live.ramGB,
+      ramCapacityGB: stats.ram.capacityGB,
+      temperatureC: live.temperatureC,
+      requestsPerSec: live.requestsPerSec,
+      usersOnline: live.usersOnline,
+      uptimePct: live.uptimePct,
+      healthScore: live.healthScore,
+      swapUsedGB: live.swapUsedGB,
+      swapTotalGB: live.swapTotalGB
+    });
+
+    renderApplicationsTable(applicationsTable);
+    renderTelemetryChart(payload);
+  }
+
+  async function loadTelemetryData() {
+    if (!window.PapagaioAPI) return;
+    try {
+      const payload = await window.PapagaioAPI.getTelemetryMetrics(currentAppId, currentPeriod);
+      applyTelemetryPayload(payload);
+    } catch (err) {
+      console.error('[PAPAGaio] Falha ao buscar telemetria:', err);
+      if (apiProviderBadge) apiProviderBadge.textContent = 'Backend Offline';
+      showToast({
+        title: 'Backend não encontrado',
+        message: 'Execute "npm start" na pasta papagaio/ para conectar às APIs.',
+        type: 'warning',
+        duration: 6000
+      });
+    }
+  }
+
+  async function loadIngestionLogs() {
+    if (!window.PapagaioAPI || !ingestionLogsTableBody) return;
+    try {
+      const res = await window.PapagaioAPI.getIngestionLogs(8);
+      if (ingestionSummaryBadge && res.summary) {
+        ingestionSummaryBadge.textContent =
+          `${res.summary.totalRuns} execuções • ${Number(res.summary.totalRecords).toLocaleString('pt-BR')} registros ingeridos`;
+      }
+      if (!res.logs || res.logs.length === 0) {
+        ingestionLogsTableBody.innerHTML = `
+          <tr><td colspan="6" style="text-align:center; color: var(--text-muted);">Nenhuma ingestão registrada ainda.</td></tr>
+        `;
+        return;
+      }
+
+      ingestionLogsTableBody.innerHTML = res.logs.map(log => {
+        const timeStr = new Date(log.created_at).toLocaleTimeString('pt-BR');
+        const statusCls = log.status === 'success'
+          ? 'status-success'
+          : log.status === 'fallback'
+            ? 'status-fallback'
+            : 'status-error';
+
+        return `
+          <tr>
+            <td style="white-space: nowrap; font-weight: 600;">${escapeHtml(timeStr)}</td>
+            <td style="text-transform: uppercase; font-size: 0.78rem; font-weight: 700; color: #93C5FD;">${escapeHtml(log.domain)}</td>
+            <td><span class="endpoint-code-pill">${escapeHtml(log.endpoint)}</span></td>
+            <td><span class="ingestion-status-pill ${statusCls}">${escapeHtml(log.status)}</span></td>
+            <td style="white-space: nowrap;">${log.latency_ms} ms</td>
+            <td style="font-weight: 700; color: #34D399;">+${log.records_ingested}</td>
+          </tr>
+        `;
+      }).join('');
+    } catch (err) {
+      console.warn('[PAPAGaio] Erro ao carregar logs de ingestão:', err.message);
+    }
+  }
+
+  // ==========================================================================
+  // EVENTOS DE INTERAÇÃO DOS FILTROS E INGESTÃO MANUAL
+  // ==========================================================================
   timeFilterButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       timeFilterButtons.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-
       const period = btn.getAttribute('data-period');
       if (period) {
         currentPeriod = period;
-        updateTelemetryDashboard();
-
-        const periodNames = {
-          dia: 'do Dia (24 Horas)',
-          semana: 'da Semana (7 Dias)',
-          mes: 'do Mês (30 Dias)',
-          ano: 'do Ano (12 Meses)'
-        };
-        showToast({
-          title: 'Período Atualizado',
-          message: `Exibindo métricas ${periodNames[period]} para análise detalhada.`,
-          type: 'info',
-          duration: 3000
-        });
+        loadTelemetryData();
       }
     });
   });
 
-  // 2. Filtro de Aplicação
   if (telemetryAppSelect) {
     telemetryAppSelect.addEventListener('change', (e) => {
       currentAppId = e.target.value;
-      updateTelemetryDashboard();
-
-      showToast({
-        title: 'Aplicação Selecionada',
-        message: `Métricas ajustadas para ${APPS_METADATA[currentAppId].name}.`,
-        type: 'info',
-        duration: 2500
-      });
+      loadTelemetryData();
     });
   }
 
-  // 3. Alternador de Métricas (Ambos, CPU, RAM)
   metricToggleButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       metricToggleButtons.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-
       const mode = btn.getAttribute('data-mode');
       if (mode) {
         currentMetricMode = mode;
-        updateTelemetryDashboard();
+        if (lastTelemetryPayload) {
+          renderTelemetryChart(lastTelemetryPayload);
+        }
       }
     });
   });
 
-  // 4. Botão de Atualização / Simulação de Ingestão em Tempo Real
-  if (btnLiveSimulate) {
-    btnLiveSimulate.addEventListener('click', () => {
-      // Pequena oscilação realista nos últimos pontos da aplicação
-      const appKeys = ['api', 'db', 'auth', 'frontend', 'worker'];
-      appKeys.forEach(k => {
-        const s = TELEMETRY_DATA_REPOSITORY.series[k][currentPeriod];
-        const lastIdx = s.cpu.length - 1;
-        const jitterCpu = (Math.random() * 6 - 3);
-        const jitterRam = (Math.random() * 0.4 - 0.2);
+  async function triggerApiSync(domain = 'all', triggerBtn = null) {
+    if (!window.PapagaioAPI) return;
+    const originalText = triggerBtn ? triggerBtn.textContent : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = '⏳ Ingerindo APIs...';
+    }
 
-        s.cpu[lastIdx] = Math.max(5, Math.min(96, Math.round((s.cpu[lastIdx] + jitterCpu) * 10) / 10));
-        s.ramGB[lastIdx] = Math.max(0.5, Math.min(APPS_METADATA[k].ramCapacityGB, Math.round((s.ramGB[lastIdx] + jitterRam) * 10) / 10));
-      });
+    try {
+      const report = await window.PapagaioAPI.syncExternalApis(domain);
+      await Promise.all([loadTelemetryData(), loadKanbanData(), loadIngestionLogs()]);
 
-      // Atualiza métricas secundárias
-      if (liveRequestsDisplay) {
-        const reqs = Math.round(1400 + Math.random() * 200);
-        liveRequestsDisplay.textContent = `${reqs.toLocaleString('pt-BR')} req/s`;
-      }
-      if (liveUsersDisplay) {
-        const users = Math.round(820 + Math.random() * 50);
-        liveUsersDisplay.textContent = `${users} online`;
-      }
-
-      updateTelemetryDashboard();
+      const telCount = report.telemetry ? report.telemetry.recordsIngested : (report.recordsIngested || 0);
+      const kanCount = report.kanban ? report.kanban.recordsIngested : 0;
 
       showToast({
-        title: 'Métricas Sincronizadas',
-        message: 'Telemetria do cluster e taxas de ingestão atualizadas com sucesso.',
+        title: 'Ingestão Concluída!',
+        message: domain === 'kanban'
+          ? `Kanban atualizado com ${report.recordsIngested || kanCount} tarefas via API externa.`
+          : `APIs sincronizadas (${report.provider}): +${telCount} métricas e ${kanCount} tarefas Kanban salvas no SQLite.`,
         type: 'success',
-        duration: 3000
+        duration: 4000
       });
-    });
+    } catch (err) {
+      showToast({
+        title: 'Erro na Ingestão',
+        message: err.message || 'Não foi possível contactar o backend.',
+        type: 'error'
+      });
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = originalText;
+      }
+    }
   }
 
-  // Inicializa o Dashboard de Telemetria
-  updateTelemetryDashboard();
+  if (btnLiveSimulate) {
+    btnLiveSimulate.addEventListener('click', () => triggerApiSync('all', btnLiveSimulate));
+  }
+  if (btnSyncKanban) {
+    btnSyncKanban.addEventListener('click', () => triggerApiSync('kanban', btnSyncKanban));
+  }
 
-  // Polling sutil a cada 4 segundos para manter o dinamismo dos mostradores Drivy
-  setInterval(() => {
-    if (viewTelemetry && viewTelemetry.classList.contains('active')) {
-      const data = getTelemetryDataset(currentAppId, currentPeriod);
-      const lastIndex = data.cpu.length - 1;
-      const baseCpu = data.cpu[lastIndex];
-      const baseRam = data.ramGB[lastIndex];
+  // ==========================================================================
+  // INICIALIZAÇÃO E POLLING EM TEMPO REAL
+  // ==========================================================================
+  const savedView = localStorage.getItem('papagaio_active_view') || 'telemetry';
+  switchDashboardView(savedView);
 
-      const jitterCpu = Math.round((baseCpu + (Math.random() * 3 - 1.5)) * 10) / 10;
-      const jitterRam = Math.round((baseRam + (Math.random() * 0.2 - 0.1)) * 10) / 10;
+  hydrateUserProfileFromBackend();
+  loadTelemetryData();
+  loadKanbanData();
+  loadIngestionLogs();
 
-      updateHardwareGauges(
-        Math.max(2, Math.min(98, jitterCpu)),
-        Math.max(0.2, jitterRam),
-        APPS_METADATA[currentAppId].ramCapacityGB
-      );
+  // Polling ao vivo no backend (/api/telemetry/realtime) a cada 5 segundos
+  setInterval(async () => {
+    if (viewTelemetry && viewTelemetry.classList.contains('active') && window.PapagaioAPI) {
+      try {
+        const snap = await window.PapagaioAPI.getTelemetryRealtime(currentAppId);
+        // Micro-oscilação visual de leitura instantânea em torno do último dado real do banco
+        const cpuVisual = Math.max(2, Math.min(98, Number(snap.cpuPct) + (Math.random() * 2 - 1)));
+        const ramVisual = Math.max(0.2, Math.min(snap.ramCapacityGB, Number(snap.ramGB) + (Math.random() * 0.14 - 0.07)));
+        updateHardwareGauges({
+          cpuPct: Math.round(cpuVisual * 10) / 10,
+          ramGB: Math.round(ramVisual * 10) / 10,
+          ramCapacityGB: snap.ramCapacityGB,
+          temperatureC: snap.temperatureC,
+          requestsPerSec: snap.requestsPerSec,
+          usersOnline: snap.usersOnline,
+          uptimePct: snap.uptimePct
+        });
+      } catch (_err) {
+        // Silencioso durante polling
+      }
     }
-  }, 4000);
-
+  }, 5000);
 })();

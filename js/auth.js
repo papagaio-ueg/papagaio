@@ -1,12 +1,12 @@
 /**
  * PAPAGaio 🦜 - Módulo de Autenticação, Transições e Validações
  * Arquivo: js/auth.js
- * 
+ *
  * Responsabilidades:
  * 1. Alternância fluida em 1 clique entre Login e Registro sem reload de página
  * 2. Validação rigorosa no cliente (letras no nome, formato de e-mail, senhas)
- * 3. Envio simulado e validação de código numérico de confirmação por e-mail
- * 4. Cadastro e redirecionamento para tela de Login
+ * 3. Integração real com o Backend REST (/api/auth/*) com persistência em SQLite
+ * 4. Fallback transparente para armazenamento local caso o backend esteja offline
  */
 
 (function () {
@@ -57,7 +57,8 @@
     name: '',
     email: '',
     password: '',
-    code: ''
+    code: '',
+    mode: 'backend'
   };
 
   // ==========================================================================
@@ -78,7 +79,7 @@
     if (code) {
       codeHtml = `
         <div style="margin-top: 6px;">
-          <span style="font-size: 0.8rem; color: #4B5563; display: block;">Código de Verificação:</span>
+          <span style="font-size: 0.8rem; color: #94A3B8; display: block;">Código de Verificação:</span>
           <span class="toast-code-badge">${code}</span>
         </div>
       `;
@@ -96,7 +97,6 @@
 
     toastContainer.appendChild(toast);
 
-    // Animar entrada
     requestAnimationFrame(() => {
       toast.classList.add('show');
     });
@@ -118,7 +118,6 @@
   // TRANSIÇÃO DE FORMULÁRIOS EM 1 CLIQUE
   // ==========================================================================
   function switchView(targetCard) {
-    // Esconde todos
     [loginCard, registerCard, verificationCard].forEach(card => {
       if (card) {
         card.classList.remove('active');
@@ -126,15 +125,12 @@
       }
     });
 
-    // Limpa erros visuais ao alternar
     clearAllErrors();
 
-    // Exibe o card alvo com animação
     if (targetCard) {
       targetCard.classList.remove('hidden');
       targetCard.classList.add('active');
 
-      // Foco inteligente no primeiro input visível
       const firstInput = targetCard.querySelector('input:not([type="hidden"])');
       if (firstInput) {
         setTimeout(() => firstInput.focus(), 150);
@@ -142,25 +138,14 @@
     }
   }
 
-  // Alternância 1 Clique: Login -> Registro
   if (btnGoToRegister) {
-    btnGoToRegister.addEventListener('click', () => {
-      switchView(registerCard);
-    });
+    btnGoToRegister.addEventListener('click', () => switchView(registerCard));
   }
-
-  // Alternância 1 Clique: Registro -> Login
   if (btnGoToLogin) {
-    btnGoToLogin.addEventListener('click', () => {
-      switchView(loginCard);
-    });
+    btnGoToLogin.addEventListener('click', () => switchView(loginCard));
   }
-
-  // Voltar da Verificação para o Registro
   if (btnBackToRegister) {
-    btnBackToRegister.addEventListener('click', () => {
-      switchView(registerCard);
-    });
+    btnBackToRegister.addEventListener('click', () => switchView(registerCard));
   }
 
   // ==========================================================================
@@ -187,18 +172,14 @@
   // ==========================================================================
   // VALIDADORES AUXILIARES
   // ==========================================================================
-  
-  // E-mail válido
   function isValidEmail(email) {
     const re = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/;
     return re.test(String(email).trim());
   }
 
-  // Nome: estritamente letras maiúsculas e minúsculas (inclui acentos comuns e espaços)
   function isValidName(name) {
     const trimmed = String(name).trim();
     if (trimmed.length < 2) return false;
-    // Permite letras portuguesas e espaços, bloqueia números e símbolos especiais
     const re = /^[A-Za-zÀ-ÖØ-öø-ÿ\s]+$/;
     return re.test(trimmed);
   }
@@ -234,18 +215,20 @@
     });
   }
 
+  function isNetworkError(err) {
+    return err && (err.status === undefined || err.name === 'TypeError');
+  }
+
   // ==========================================================================
   // MÁSCARAS E REGRAS DE ENTRADA EM TEMPO REAL
   // ==========================================================================
-
-  // Restrição estrita no campo Nome: alertar caso digite números ou símbolos
   if (registerName) {
     registerName.addEventListener('input', () => {
       const rawVal = registerName.value;
       if (rawVal.length > 0 && !isValidName(rawVal)) {
         setFieldError(
-          registerName, 
-          registerNameError, 
+          registerName,
+          registerNameError,
           'O nome aceita apenas letras maiúsculas e minúsculas (sem números ou símbolos).'
         );
       } else {
@@ -254,19 +237,15 @@
     });
   }
 
-  // Restrição estrita no campo de Código de Verificação: APENAS NÚMEROS
   if (verificationCode) {
     verificationCode.addEventListener('input', (e) => {
-      // Remove instantaneamente qualquer caractere não numérico
       const numericOnly = e.target.value.replace(/\D/g, '');
       e.target.value = numericOnly;
-
       if (numericOnly.length > 0) {
         clearFieldError(verificationCode, verificationCodeError);
       }
     });
 
-    // Impede teclas não numéricas
     verificationCode.addEventListener('keypress', (e) => {
       if (!/[0-9]/.test(e.key)) {
         e.preventDefault();
@@ -275,10 +254,10 @@
   }
 
   // ==========================================================================
-  // SUBMISSÃO: FORMULÁRIO DE LOGIN
+  // SUBMISSÃO: FORMULÁRIO DE LOGIN (BACKEND REST + FALLBACK LOCAL)
   // ==========================================================================
   if (loginForm) {
-    loginForm.addEventListener('submit', (e) => {
+    loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       clearAllErrors();
 
@@ -286,7 +265,6 @@
       const emailVal = loginEmail.value.trim();
       const passwordVal = loginPassword.value;
 
-      // 1. Campo de usuário deve aceitar apenas email
       if (!emailVal) {
         setFieldError(loginEmail, loginEmailError, 'Informe seu e-mail cadastrado.');
         hasError = true;
@@ -295,7 +273,6 @@
         hasError = true;
       }
 
-      // 2. Campo de senha
       if (!passwordVal) {
         setFieldError(loginPassword, loginPasswordError, 'Informe sua senha.');
         hasError = true;
@@ -303,11 +280,55 @@
 
       if (hasError) return;
 
-      // Autenticação com verificação de usuários no localStorage
+      const submitBtn = document.getElementById('btnLoginSubmit');
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        if (window.PapagaioAPI) {
+          const result = await window.PapagaioAPI.login({
+            email: emailVal,
+            password: passwordVal
+          });
+
+          window.PapagaioAPI.setToken(result.token);
+          const sessionUser = {
+            id: result.user.id,
+            name: result.user.name,
+            email: result.user.email,
+            avatar: result.user.avatar || null,
+            avatarType: result.user.avatarType || 'initials',
+            loginTime: new Date().toISOString()
+          };
+          sessionStorage.setItem('papagaio_current_user', JSON.stringify(sessionUser));
+          localStorage.setItem('papagaio_current_user', JSON.stringify(sessionUser));
+
+          showToast({
+            title: 'Login autenticado via Backend!',
+            message: `Bem-vindo de volta, ${result.user.name}! Redirecionando para o Dashboard...`,
+            type: 'success',
+            duration: 1500
+          });
+
+          setTimeout(() => {
+            window.location.href = 'dashboard.html';
+          }, 900);
+          return;
+        }
+      } catch (err) {
+        if (!isNetworkError(err)) {
+          setFieldError(loginPassword, loginPasswordError, err.message || 'Credenciais inválidas.');
+          if (submitBtn) submitBtn.disabled = false;
+          return;
+        }
+        // Se o backend estiver offline, faz fallback local sem travar o usuário
+        console.warn('[PAPAGaio] Backend indisponível no login, usando fallback local:', err.message);
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+
+      // Fallback local caso o servidor Node.js não esteja em execução
       const usersDb = JSON.parse(localStorage.getItem('papagaio_users') || '[]');
       const matchedUser = usersDb.find(u => u.email.toLowerCase() === emailVal.toLowerCase());
-
-      // Se encontrou usuário ou se é login de demonstração
       let loggedUser = null;
       if (matchedUser) {
         if (matchedUser.password !== passwordVal) {
@@ -316,14 +337,12 @@
         }
         loggedUser = matchedUser;
       } else {
-        // Permite login caso não haja usuário cadastrado previamente (usuário demo)
         loggedUser = {
           name: emailVal.split('@')[0].replace(/[._-]/g, ' '),
           email: emailVal
         };
       }
 
-      // Salva sessão atual
       sessionStorage.setItem('papagaio_current_user', JSON.stringify({
         name: loggedUser.name,
         email: loggedUser.email,
@@ -333,13 +352,12 @@
       }));
 
       showToast({
-        title: 'Login bem-sucedido!',
-        message: `Bem-vindo de volta, ${loggedUser.name}! Redirecionando para o Dashboard...`,
-        type: 'success',
-        duration: 1500
+        title: 'Login offline (modo local)',
+        message: `Backend desconectado. Entrando como ${loggedUser.name}...`,
+        type: 'warning',
+        duration: 1800
       });
 
-      // Redireciona para o Dashboard
       setTimeout(() => {
         window.location.href = 'dashboard.html';
       }, 1000);
@@ -350,32 +368,28 @@
   // SUBMISSÃO: FORMULÁRIO DE REGISTRO
   // ==========================================================================
   if (registerForm) {
-    registerForm.addEventListener('submit', (e) => {
+    registerForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       clearAllErrors();
 
       let hasError = false;
-
       const nameVal = registerName.value.trim();
       const emailVal = registerEmail.value.trim();
       const passVal = registerPassword.value;
       const confirmPassVal = registerConfirmPassword.value;
 
-      // O formulário deve ser preenchido completamente antes de avançar
-      // 1. Validação do Nome
       if (!nameVal) {
         setFieldError(registerName, registerNameError, 'O nome é obrigatório.');
         hasError = true;
       } else if (!isValidName(nameVal)) {
         setFieldError(
-          registerName, 
-          registerNameError, 
+          registerName,
+          registerNameError,
           'O nome deve conter apenas letras maiúsculas e minúsculas (sem números).'
         );
         hasError = true;
       }
 
-      // 2. Validação do E-mail
       if (!emailVal) {
         setFieldError(registerEmail, registerEmailError, 'O e-mail é obrigatório.');
         hasError = true;
@@ -384,7 +398,6 @@
         hasError = true;
       }
 
-      // 3. Validação de Senha
       if (!passVal) {
         setFieldError(registerPassword, registerPasswordError, 'A senha é obrigatória.');
         hasError = true;
@@ -393,7 +406,6 @@
         hasError = true;
       }
 
-      // 4. Validação de Confirmar Senha
       if (!confirmPassVal) {
         setFieldError(registerConfirmPassword, registerConfirmPasswordError, 'Confirme sua senha.');
         hasError = true;
@@ -404,17 +416,33 @@
 
       if (hasError) return;
 
-      // Gera código aleatório numérico de 6 dígitos
-      const generatedCode = String(Math.floor(100000 + Math.random() * 900000));
+      let generatedCode = '';
+      let mode = 'backend';
+
+      try {
+        const res = await window.PapagaioAPI.registerStart({
+          name: nameVal,
+          email: emailVal,
+          password: passVal
+        });
+        generatedCode = res.verificationCode;
+      } catch (err) {
+        if (!isNetworkError(err)) {
+          setFieldError(registerEmail, registerEmailError, err.message);
+          return;
+        }
+        mode = 'local';
+        generatedCode = String(Math.floor(100000 + Math.random() * 900000));
+      }
 
       pendingRegistration = {
         name: nameVal,
         email: emailVal,
         password: passVal,
-        code: generatedCode
+        code: generatedCode,
+        mode
       };
 
-      // Atualiza interface da etapa de verificação
       if (verificationEmailTarget) {
         verificationEmailTarget.textContent = emailVal;
       }
@@ -422,16 +450,16 @@
         verificationCode.value = '';
       }
 
-      // Notifica o usuário com o código enviado por e-mail simulado
       showToast({
-        title: 'E-mail com código enviado!',
-        message: `Simulação de envio para ${emailVal}. Insira o código abaixo para validar:`,
+        title: 'Código de verificação gerado!',
+        message: mode === 'backend'
+          ? `Código gerado pelo Backend para ${emailVal}. Insira abaixo para validar:`
+          : `Simulação offline para ${emailVal}. Insira o código abaixo para validar:`,
         code: generatedCode,
         type: 'info',
         duration: 15000
       });
 
-      // Avança para a tela de verificação
       switchView(verificationCard);
     });
   }
@@ -440,16 +468,30 @@
   // REENVIAR CÓDIGO POR E-MAIL
   // ==========================================================================
   if (btnResendCode) {
-    btnResendCode.addEventListener('click', () => {
+    btnResendCode.addEventListener('click', async () => {
       if (!pendingRegistration.email) {
         switchView(registerCard);
         return;
       }
 
-      // Gera um novo código
-      const newCode = String(Math.floor(100000 + Math.random() * 900000));
-      pendingRegistration.code = newCode;
+      let newCode = '';
+      try {
+        if (pendingRegistration.mode === 'backend' && window.PapagaioAPI) {
+          const res = await window.PapagaioAPI.registerResend(pendingRegistration.email);
+          newCode = res.verificationCode;
+        } else {
+          newCode = String(Math.floor(100000 + Math.random() * 900000));
+        }
+      } catch (err) {
+        showToast({
+          title: 'Não foi possível reenviar',
+          message: err.message || 'Tente novamente.',
+          type: 'error'
+        });
+        return;
+      }
 
+      pendingRegistration.code = newCode;
       showToast({
         title: 'Novo código gerado!',
         message: `Reenviamos o código para ${pendingRegistration.email}.`,
@@ -464,7 +506,7 @@
   // SUBMISSÃO: CONFIRMAÇÃO DO CÓDIGO DE E-MAIL
   // ==========================================================================
   if (verificationForm) {
-    verificationForm.addEventListener('submit', (e) => {
+    verificationForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       clearAllErrors();
 
@@ -475,45 +517,53 @@
         return;
       }
 
-      if (enteredCode !== pendingRegistration.code) {
-        setFieldError(
-          verificationCode, 
-          verificationCodeError, 
-          'Código incorreto! Verifique o número exibido na notificação e tente novamente.'
-        );
-        return;
+      if (pendingRegistration.mode === 'backend' && window.PapagaioAPI) {
+        try {
+          await window.PapagaioAPI.registerConfirm({
+            email: pendingRegistration.email,
+            code: enteredCode
+          });
+        } catch (err) {
+          setFieldError(
+            verificationCode,
+            verificationCodeError,
+            err.message || 'Código incorreto! Verifique o número exibido na notificação.'
+          );
+          return;
+        }
+      } else {
+        if (enteredCode !== pendingRegistration.code) {
+          setFieldError(
+            verificationCode,
+            verificationCodeError,
+            'Código incorreto! Verifique o número exibido na notificação e tente novamente.'
+          );
+          return;
+        }
+        const usersDb = JSON.parse(localStorage.getItem('papagaio_users') || '[]');
+        const filteredDb = usersDb.filter(u => u.email.toLowerCase() !== pendingRegistration.email.toLowerCase());
+        filteredDb.push({
+          name: pendingRegistration.name,
+          email: pendingRegistration.email,
+          password: pendingRegistration.password,
+          registeredAt: new Date().toISOString()
+        });
+        localStorage.setItem('papagaio_users', JSON.stringify(filteredDb));
       }
 
-      // Código correto: cadastra o usuário no banco local
-      const usersDb = JSON.parse(localStorage.getItem('papagaio_users') || '[]');
-      
-      // Remove duplicados de email caso existam
-      const filteredDb = usersDb.filter(u => u.email.toLowerCase() !== pendingRegistration.email.toLowerCase());
-      filteredDb.push({
-        name: pendingRegistration.name,
-        email: pendingRegistration.email,
-        password: pendingRegistration.password,
-        registeredAt: new Date().toISOString()
-      });
-
-      localStorage.setItem('papagaio_users', JSON.stringify(filteredDb));
-
-      // Limpa formulário de registro
       registerForm.reset();
 
-      // Preenche o e-mail no formulário de login para comodidade
       if (loginEmail) {
         loginEmail.value = pendingRegistration.email;
       }
 
       showToast({
         title: 'Cadastro Concluído com Sucesso!',
-        message: 'Sua conta foi validada. Faça login com suas credenciais.',
+        message: 'Sua conta foi validada e salva no banco de dados. Faça login agora.',
         type: 'success',
         duration: 6000
       });
 
-      // Requisito estrito: "Após cadastrar, o usuário será jogado para tela de Login."
       switchView(loginCard);
     });
   }
@@ -521,7 +571,5 @@
   // ==========================================================================
   // INICIALIZAÇÃO
   // ==========================================================================
-  // Garante que a aplicação inicie estritamente na tela de login
   switchView(loginCard);
-
 })();
