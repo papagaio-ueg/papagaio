@@ -6,11 +6,13 @@ const { getDb } = require('./db/database');
 const { seedDatabase } = require('./db/seed');
 const { listAvailableAdapters } = require('./adapters');
 const ingestionService = require('./services/ingestionService');
+const gaioUsersService = require('./services/gaioUsersService');
 
 const authRoutes = require('./routes/authRoutes');
 const telemetryRoutes = require('./routes/telemetryRoutes');
 const kanbanRoutes = require('./routes/kanbanRoutes');
 const ingestionRoutes = require('./routes/ingestionRoutes');
+const gaioRoutes = require('./routes/gaioRoutes');
 
 function createApp() {
   // Inicializa banco SQLite e histórico base
@@ -53,6 +55,7 @@ function createApp() {
     const samplesCount = db.prepare('SELECT COUNT(*) AS total FROM telemetry_samples').get().total;
     const tasksCount = db.prepare('SELECT COUNT(*) AS total FROM kanban_tasks').get().total;
     const usersCount = db.prepare('SELECT COUNT(*) AS total FROM users').get().total;
+    const gaioUsersCount = db.prepare('SELECT COUNT(*) AS total FROM gaio_users WHERE active = 1').get().total;
 
     res.json({
       ok: true,
@@ -65,7 +68,8 @@ function createApp() {
         engine: 'sqlite (node:sqlite)',
         telemetrySamples: samplesCount,
         kanbanTasks: tasksCount,
-        registeredUsers: usersCount
+        registeredUsers: usersCount,
+        gaioUsers: gaioUsersCount
       },
       lastSync: ingestionService.getLastExternalMeta(),
       timestamp: new Date().toISOString()
@@ -77,6 +81,7 @@ function createApp() {
   app.use('/api/telemetry', telemetryRoutes);
   app.use('/api/kanban', kanbanRoutes);
   app.use('/api/ingest', ingestionRoutes);
+  app.use('/api/gaio', gaioRoutes);
 
   // Tratamento padronizado de erros JSON para /api/*
   app.use('/api', (req, res) => {
@@ -135,6 +140,17 @@ async function startServer() {
     );
   } catch (err) {
     console.warn('[Ingestão Inicial] Aviso:', err.message);
+  }
+
+  try {
+    const gaioUsersReport = await gaioUsersService.syncGaioUsers();
+    if (gaioUsersReport.sync?.status === 'success') {
+      console.log(`[Usuários Gaio] Sincronizados: ${gaioUsersReport.total} usuário(s) de ${gaioUsersReport.sourceUrl}.`);
+    } else if (gaioUsersReport.sync?.error) {
+      console.warn(`[Usuários Gaio] Aviso na sincronização inicial: ${gaioUsersReport.sync.error}`);
+    }
+  } catch (err) {
+    console.warn('[Usuários Gaio] Aviso:', err.message);
   }
 
   // Agendamento periódico de ingestão (padrão: a cada 5 minutos)

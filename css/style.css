@@ -3086,3 +3086,283 @@ body.modal-open {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   LISTA DE USUÁRIOS DA API GAIO (ABAIXO DO GRÁFICO DE MEMÓRIA)
+   ========================================================================== */
+.gaio-users-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 22px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-sm);
+  border-top: 3px solid #FBBF24;
+}
+
+.gaio-users-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.gaio-users-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.gaio-users-search {
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-color);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 0.82rem;
+  padding: 6px 12px;
+  border-radius: 6px;
+  outline: none;
+  min-width: 185px;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.gaio-users-search::placeholder {
+  color: var(--text-muted);
+}
+
+.gaio-users-search:focus {
+  border-color: #FBBF24;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.2);
+}
+
+.btn-secondary-subtle {
+  background: rgba(251, 191, 36, 0.1);
+  border-color: rgba(251, 191, 36, 0.3);
+  color: #FDE68A;
+}
+
+.btn-secondary-subtle:hover {
+  background: #FBBF24;
+  color: #0B1120;
+  border-color: #FBBF24;
+}
+
+.gaio-users-summary-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.gaio-summary-pill {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  background: var(--bg-card-subtle);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+}
+
+.gaio-summary-pill strong {
+  color: #FFFFFF;
+  margin-left: 4px;
+}
+
+.gaio-users-status-banner {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #FDE68A;
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 0.82rem;
+  margin-bottom: 14px;
+  line-height: 1.45;
+}
+
+.gaio-users-status-banner.hidden,
+.gaio-users-auth-panel.hidden {
+  display: none;
+}
+
+.gaio-users-auth-panel {
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.gaio-auth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.gaio-auth-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gaio-auth-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.gaio-auth-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.gaio-auth-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.gaio-json-textarea {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  color: #E2E8F0;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 0.75rem;
+  padding: 7px 10px;
+  border-radius: 6px;
+  resize: vertical;
+  outline: none;
+}
+
+.gaio-json-textarea:focus {
+  border-color: #FBBF24;
+}
+
+.gaio-auth-hint {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.gaio-users-names-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.gaio-user-name-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-card-subtle);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.gaio-user-name-item:hover {
+  transform: translateY(-1px);
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+.gaio-user-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.25), rgba(59, 130, 246, 0.25));
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #FDE68A;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.gaio-user-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gaio-user-nome {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gaio-user-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.gaio-role-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.16);
+  color: #93C5FD;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.gaio-role-badge.role-prof {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6EE7B7;
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.gaio-role-badge.role-mgr {
+  background: rgba(168, 85, 247, 0.18);
+  color: #D8B4FE;
+  border-color: rgba(168, 85, 247, 0.35);
+}
+
+.gaio-users-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 22px 16px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  background: var(--bg-card-subtle);
+  border-radius: var(--radius-sm);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+}
+
+@media (max-width: 900px) {
+  .gaio-auth-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .gaio-users-controls {
+    width: 100%;
+  }
+  .gaio-users-search {
+    width: 100%;
+    min-width: 0;
+  }
+  .gaio-auth-input-row {
+    flex-direction: column;
+  }
+}

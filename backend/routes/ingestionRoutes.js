@@ -1,5 +1,6 @@
 const express = require('express');
 const ingestionService = require('../services/ingestionService');
+const gaioUsersService = require('../services/gaioUsersService');
 const { listAvailableAdapters } = require('../adapters');
 
 const router = express.Router();
@@ -15,8 +16,16 @@ router.post('/sync', async (req, res, next) => {
       result = await ingestionService.syncExternalTelemetry(runtimeStats, provider);
     } else if (domain === 'kanban') {
       result = await ingestionService.syncExternalKanban(provider);
+    } else if (domain === 'gaio-users' || domain === 'users') {
+      result = await gaioUsersService.syncGaioUsers();
+      result = { ok: true, provider: 'gaio', gaioUsers: result };
     } else {
       result = await ingestionService.syncAll(runtimeStats, provider);
+      const gaioUsersResult = await gaioUsersService.syncGaioUsers();
+      result.gaioUsers = {
+        total: gaioUsersResult.total,
+        status: gaioUsersResult.sync?.status || 'idle'
+      };
     }
 
     res.json(result);
@@ -50,6 +59,20 @@ router.post('/kanban', (req, res) => {
   return res.status(201).json({
     ...result,
     message: 'Tarefas JSON ingeridas e atualizadas no banco SQLite.'
+  });
+});
+
+router.post('/gaio-users', (req, res) => {
+  const result = gaioUsersService.ingestManualGaioUsersJson(req.body);
+  if (!result.ok) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Payload JSON inválido. Envie um array de usuários contendo a chave "nome" (ex: [{"id":4,"nome":"djrobn"}]).'
+    });
+  }
+  return res.status(201).json({
+    ...result,
+    message: 'Usuários Gaio ingeridos e persistidos no banco SQLite (pronto para histórico).'
   });
 });
 

@@ -562,6 +562,98 @@
       </article>
 
       <!-- ========================================================
+           LISTA DE NOMES DOS USUÁRIOS (API GAIO VIA BACKEND)
+           ======================================================== -->
+      <article class="gaio-users-card" id="gaioUsersSection" aria-label="Lista de Usuários da API Gaio">
+        <div class="gaio-users-header">
+          <div class="chart-header-left">
+            <h3>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+              <span>Lista de Usuários (API Gaio)</span>
+            </h3>
+            <p id="gaioUsersSourceLabel">Origem: https://gestorgaio.com.br/api/admin/daniel-tab/users (processado via Backend /api/gaio/users)</p>
+          </div>
+
+          <div class="gaio-users-controls">
+            <span class="telemetry-period-indicator" id="gaioUsersCountBadge">0 usuários</span>
+            <span class="ingestion-status-pill status-fallback" id="gaioUsersSyncBadge">Carregando...</span>
+            <input
+              type="search"
+              id="gaioUsersSearchInput"
+              class="gaio-users-search"
+              placeholder="Buscar nome..."
+              aria-label="Filtrar usuários pelo nome"
+            >
+            <button type="button" class="btn-filter-app" id="btnSyncGaioUsers" title="Sincronizar usuários da API externa no Backend">
+              🔄 Atualizar Lista
+            </button>
+            <button type="button" class="btn-filter-app btn-secondary-subtle" id="btnToggleGaioAuthPanel" aria-expanded="false" aria-controls="gaioUsersAuthPanel">
+              🔑 Sessão / JSON
+            </button>
+          </div>
+        </div>
+
+        <!-- Resumo de Perfil e Histórico -->
+        <div class="gaio-users-summary-row" id="gaioUsersSummaryRow">
+          <span class="gaio-summary-pill">Total: <strong id="gaioSummaryTotal">0</strong></span>
+          <span class="gaio-summary-pill">Professores: <strong id="gaioSummaryProfessors">0</strong></span>
+          <span class="gaio-summary-pill">Gestores Globais: <strong id="gaioSummaryManagers">0</strong></span>
+          <span class="gaio-summary-pill">Aba Daniel: <strong id="gaioSummaryAbaDaniel">0</strong></span>
+          <span class="gaio-summary-pill">Snapshots no Histórico: <strong id="gaioSummaryHistory">0</strong></span>
+        </div>
+
+        <!-- Aviso de Status / Autenticação (quando aplicável) -->
+        <div class="gaio-users-status-banner hidden" id="gaioUsersStatusBanner" role="status"></div>
+
+        <!-- Painel Colapsável para Sessão Cookie/Token ou Ingestão Direta JSON no Backend -->
+        <div class="gaio-users-auth-panel hidden" id="gaioUsersAuthPanel">
+          <div class="gaio-auth-grid">
+            <div class="gaio-auth-box">
+              <label for="gaioSessionInput" class="gaio-auth-label">Autenticar Backend na API Gaio (Cookie SESSION ou Bearer Token)</label>
+              <div class="gaio-auth-input-row">
+                <input
+                  type="password"
+                  id="gaioSessionInput"
+                  class="gaio-users-search gaio-auth-input"
+                  placeholder="Cole SESSION=... ou Bearer token"
+                  autocomplete="off"
+                >
+                <button type="button" class="btn-filter-app" id="btnAuthSyncGaioUsers">
+                  Conectar e Buscar
+                </button>
+              </div>
+              <span class="gaio-auth-hint">Opcional: também pode ser configurado no servidor via <code>GAIO_SESSION_COOKIE</code> ou <code>GAIO_API_TOKEN</code> no <code>.env</code>.</span>
+            </div>
+
+            <div class="gaio-auth-box">
+              <label for="gaioManualJsonInput" class="gaio-auth-label">Ou Ingerir JSON da API Direto no Backend (<code>POST /api/ingest/gaio-users</code>)</label>
+              <div class="gaio-auth-input-row">
+                <textarea
+                  id="gaioManualJsonInput"
+                  class="gaio-json-textarea"
+                  rows="2"
+                  placeholder='[{"professor":false,"nome":"djrobn","id":4,"email":"***@***.***","isGlobalManager":false,"abaDanielAccess":false}]'
+                ></textarea>
+                <button type="button" class="btn-filter-app" id="btnIngestGaioJson">
+                  Salvar no Backend
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grade / Lista com Todos os Nomes ("nome") -->
+        <div id="gaioUsersNamesList" class="gaio-users-names-grid" role="list" aria-label="Nomes dos usuários">
+          <div class="gaio-users-empty">Carregando usuários do backend...</div>
+        </div>
+      </article>
+
+      <!-- ========================================================
            TABELA DETALHADA DE TODAS AS APLICAÇÕES MONITORADAS
            ======================================================== -->
       <article class="telemetry-apps-card">

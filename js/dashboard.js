@@ -1300,7 +1300,7 @@
 
     try {
       const report = await window.PapagaioAPI.syncExternalApis(domain);
-      await Promise.all([loadTelemetryData(), loadKanbanData(), loadIngestionLogs()]);
+      await Promise.all([loadTelemetryData(), loadKanbanData(), loadIngestionLogs(), loadGaioUsers()]);
 
       const telCount = report.telemetry ? report.telemetry.recordsIngested : (report.recordsIngested || 0);
       const kanCount = report.kanban ? report.kanban.recordsIngested : 0;
@@ -1335,6 +1335,313 @@
   }
 
   // ==========================================================================
+  // MÓDULO DE USUÁRIOS GAIO (EXIBIÇÃO ABAIXO DO GRÁFICO DE MEMÓRIA VIA BACKEND)
+  // ==========================================================================
+  const gaioUsersCountBadge = document.getElementById('gaioUsersCountBadge');
+  const gaioUsersSyncBadge = document.getElementById('gaioUsersSyncBadge');
+  const gaioUsersSearchInput = document.getElementById('gaioUsersSearchInput');
+  const btnSyncGaioUsers = document.getElementById('btnSyncGaioUsers');
+  const btnToggleGaioAuthPanel = document.getElementById('btnToggleGaioAuthPanel');
+  const gaioUsersAuthPanel = document.getElementById('gaioUsersAuthPanel');
+  const gaioUsersStatusBanner = document.getElementById('gaioUsersStatusBanner');
+  const gaioUsersNamesList = document.getElementById('gaioUsersNamesList');
+  const gaioSessionInput = document.getElementById('gaioSessionInput');
+  const btnAuthSyncGaioUsers = document.getElementById('btnAuthSyncGaioUsers');
+  const gaioManualJsonInput = document.getElementById('gaioManualJsonInput');
+  const btnIngestGaioJson = document.getElementById('btnIngestGaioJson');
+
+  const gaioSummaryTotal = document.getElementById('gaioSummaryTotal');
+  const gaioSummaryProfessors = document.getElementById('gaioSummaryProfessors');
+  const gaioSummaryManagers = document.getElementById('gaioSummaryManagers');
+  const gaioSummaryAbaDaniel = document.getElementById('gaioSummaryAbaDaniel');
+  const gaioSummaryHistory = document.getElementById('gaioSummaryHistory');
+
+  let cachedGaioUsers = [];
+
+  function getUserInitials(name) {
+    const parts = String(name || '').trim().split(/[\s._-]+/).filter(Boolean);
+    if (parts.length === 0) return 'U';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+
+  function renderGaioUsersList(users, filterTerm = '') {
+    if (!gaioUsersNamesList) return;
+
+    const query = String(filterTerm || '').trim().toLowerCase();
+    const filtered = query
+      ? users.filter(u => String(u.nome || '').toLowerCase().includes(query))
+      : users;
+
+    if (gaioUsersCountBadge) {
+      gaioUsersCountBadge.textContent = query
+        ? `${filtered.length} de ${users.length} usuário(s)`
+        : `${users.length} usuário(s)`;
+    }
+
+    if (filtered.length === 0) {
+      gaioUsersNamesList.innerHTML = users.length === 0
+        ? '<div class="gaio-users-empty">Nenhum usuário armazenado no backend ainda.</div>'
+        : `<div class="gaio-users-empty">Nenhum usuário encontrado com "${escapeHtml(filterTerm)}".</div>`;
+      return;
+    }
+
+    gaioUsersNamesList.innerHTML = filtered.map(u => {
+      const roleBadges = [];
+      if (u.professor) roleBadges.push('<span class="gaio-role-badge role-prof">Professor</span>');
+      if (u.isGlobalManager) roleBadges.push('<span class="gaio-role-badge role-mgr">Gestor</span>');
+      if (u.abaDanielAccess) roleBadges.push('<span class="gaio-role-badge">Aba Daniel</span>');
+
+      return `
+        <div class="gaio-user-name-item" role="listitem">
+          <div class="gaio-user-avatar" aria-hidden="true">${escapeHtml(getUserInitials(u.nome))}</div>
+          <div class="gaio-user-info">
+            <span class="gaio-user-nome" title="${escapeHtml(u.nome)}">${escapeHtml(u.nome)}</span>
+            <div class="gaio-user-meta">
+              <span>#${escapeHtml(u.id)}</span>
+              ${roleBadges.join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function applyGaioUsersPayload(payload) {
+    if (!payload) return;
+
+    cachedGaioUsers = Array.isArray(payload.users) ? payload.users : [];
+    const summary = payload.summary || {};
+    const history = payload.history || {};
+    const sync = payload.sync || {};
+
+    if (gaioSummaryTotal) gaioSummaryTotal.textContent = Number(summary.total ?? cachedGaioUsers.length).toLocaleString('pt-BR');
+    if (gaioSummaryProfessors) gaioSummaryProfessors.textContent = Number(summary.professors || 0).toLocaleString('pt-BR');
+    if (gaioSummaryManagers) gaioSummaryManagers.textContent = Number(summary.globalManagers || 0).toLocaleString('pt-BR');
+    if (gaioSummaryAbaDaniel) gaioSummaryAbaDaniel.textContent = Number(summary.abaDanielAccess || 0).toLocaleString('pt-BR');
+    if (gaioSummaryHistory) gaioSummaryHistory.textContent = Number(history.snapshotsCount || 0).toLocaleString('pt-BR');
+
+    if (gaioUsersSyncBadge) {
+      gaioUsersSyncBadge.className = 'ingestion-status-pill';
+      if (sync.status === 'success') {
+        gaioUsersSyncBadge.classList.add('status-success');
+        gaioUsersSyncBadge.textContent = 'Sincronizado (API)';
+      } else if (sync.status === 'manual_ingest') {
+        gaioUsersSyncBadge.classList.add('status-success');
+        gaioUsersSyncBadge.textContent = 'JSON Persistido';
+      } else if (sync.status === 'auth_required') {
+        gaioUsersSyncBadge.classList.add('status-fallback');
+        gaioUsersSyncBadge.textContent = `Auth HTTP ${sync.httpStatus || 401}`;
+      } else if (sync.status === 'error') {
+        gaioUsersSyncBadge.classList.add('status-error');
+        gaioUsersSyncBadge.textContent = 'Erro de Conexão';
+      } else {
+        gaioUsersSyncBadge.classList.add('status-fallback');
+        gaioUsersSyncBadge.textContent = cachedGaioUsers.length ? 'Cache SQLite' : 'Aguardando';
+      }
+    }
+
+    if (gaioUsersStatusBanner) {
+      if (sync.status === 'auth_required') {
+        gaioUsersStatusBanner.classList.remove('hidden');
+        gaioUsersStatusBanner.innerHTML = `
+          <strong>Autenticação necessária na API externa (HTTP ${escapeHtml(sync.httpStatus || 401)}):</strong>
+          O endpoint <code>${escapeHtml(payload.sourceUrl)}</code> retornou <em>${escapeHtml(sync.error || 'Acesso negado')}</em>.
+          Configure <code>GAIO_SESSION_COOKIE</code> / <code>GAIO_API_TOKEN</code> no <code>.env</code> do backend ou informe sua sessão / JSON abaixo em <strong>🔑 Sessão / JSON</strong>.
+        `;
+      } else if (sync.status === 'error' && sync.error) {
+        gaioUsersStatusBanner.classList.remove('hidden');
+        gaioUsersStatusBanner.innerHTML = `
+          <strong>Aviso do Backend ao consultar API Gaio:</strong> ${escapeHtml(sync.error)}.
+          ${cachedGaioUsers.length > 0 ? 'Exibindo última lista salva no SQLite.' : ''}
+        `;
+      } else {
+        gaioUsersStatusBanner.classList.add('hidden');
+        gaioUsersStatusBanner.textContent = '';
+      }
+    }
+
+    renderGaioUsersList(cachedGaioUsers, gaioUsersSearchInput ? gaioUsersSearchInput.value : '');
+  }
+
+  async function loadGaioUsers() {
+    if (!window.PapagaioAPI || !gaioUsersNamesList) return;
+    try {
+      const payload = await window.PapagaioAPI.getGaioUsers();
+      applyGaioUsersPayload(payload);
+    } catch (err) {
+      console.warn('[PAPAGaio] Erro ao carregar usuários Gaio do backend:', err.message);
+      if (gaioUsersSyncBadge) {
+        gaioUsersSyncBadge.className = 'ingestion-status-pill status-error';
+        gaioUsersSyncBadge.textContent = 'Backend Offline';
+      }
+      if (gaioUsersNamesList) {
+        gaioUsersNamesList.innerHTML = '<div class="gaio-users-empty">Conecte ao backend ("npm start") para carregar os usuários do SQLite.</div>';
+      }
+    }
+  }
+
+  if (gaioUsersSearchInput) {
+    gaioUsersSearchInput.addEventListener('input', () => {
+      renderGaioUsersList(cachedGaioUsers, gaioUsersSearchInput.value);
+    });
+  }
+
+  if (btnToggleGaioAuthPanel && gaioUsersAuthPanel) {
+    btnToggleGaioAuthPanel.addEventListener('click', () => {
+      const isHidden = gaioUsersAuthPanel.classList.toggle('hidden');
+      btnToggleGaioAuthPanel.setAttribute('aria-expanded', String(!isHidden));
+    });
+  }
+
+  if (btnSyncGaioUsers) {
+    btnSyncGaioUsers.addEventListener('click', async () => {
+      if (!window.PapagaioAPI) return;
+      const original = btnSyncGaioUsers.textContent;
+      btnSyncGaioUsers.disabled = true;
+      btnSyncGaioUsers.textContent = '⏳ Buscando...';
+      try {
+        const payload = await window.PapagaioAPI.syncGaioUsers();
+        applyGaioUsersPayload(payload);
+        loadIngestionLogs();
+
+        if (payload.sync && payload.sync.status === 'success') {
+          showToast({
+            title: 'Usuários Sincronizados!',
+            message: `${payload.total} usuário(s) carregado(s) via backend e salvos no SQLite.`,
+            type: 'success',
+            duration: 3500
+          });
+        } else {
+          if (gaioUsersAuthPanel && payload.sync?.status === 'auth_required') {
+            gaioUsersAuthPanel.classList.remove('hidden');
+            if (btnToggleGaioAuthPanel) btnToggleGaioAuthPanel.setAttribute('aria-expanded', 'true');
+          }
+          showToast({
+            title: 'Sincronização com Aviso',
+            message: (payload.sync && payload.sync.error) || 'Não foi possível autenticar na API externa.',
+            type: 'warning',
+            duration: 4500
+          });
+        }
+      } catch (err) {
+        showToast({
+          title: 'Erro ao sincronizar usuários',
+          message: err.message || 'Falha de comunicação com o backend.',
+          type: 'error'
+        });
+      } finally {
+        btnSyncGaioUsers.disabled = false;
+        btnSyncGaioUsers.textContent = original;
+      }
+    });
+  }
+
+  if (btnAuthSyncGaioUsers) {
+    btnAuthSyncGaioUsers.addEventListener('click', async () => {
+      if (!window.PapagaioAPI || !gaioSessionInput) return;
+      const rawAuth = gaioSessionInput.value.trim();
+      if (!rawAuth) {
+        showToast({
+          title: 'Credencial vazia',
+          message: 'Informe o cookie SESSION=... ou o Bearer Token da sua sessão Gaio.',
+          type: 'warning'
+        });
+        return;
+      }
+
+      const isBearer = rawAuth.toLowerCase().startsWith('bearer ') || (rawAuth.split('.').length === 3 && !rawAuth.includes('='));
+      const authOptions = isBearer
+        ? { bearerToken: rawAuth }
+        : { sessionCookie: rawAuth };
+
+      btnAuthSyncGaioUsers.disabled = true;
+      try {
+        const payload = await window.PapagaioAPI.syncGaioUsers(authOptions);
+        applyGaioUsersPayload(payload);
+        loadIngestionLogs();
+
+        if (payload.sync && payload.sync.status === 'success') {
+          gaioSessionInput.value = '';
+          if (gaioUsersAuthPanel) gaioUsersAuthPanel.classList.add('hidden');
+          if (btnToggleGaioAuthPanel) btnToggleGaioAuthPanel.setAttribute('aria-expanded', 'false');
+          showToast({
+            title: 'Usuários Gaio Carregados!',
+            message: `${payload.total} nome(s) salvo(s) no banco SQLite pelo backend.`,
+            type: 'success',
+            duration: 4000
+          });
+        } else {
+          showToast({
+            title: 'Falha na autenticação externa',
+            message: (payload.sync && payload.sync.error) || 'A API externa recusou a credencial.',
+            type: 'error'
+          });
+        }
+      } catch (err) {
+        showToast({
+          title: 'Erro de comunicação',
+          message: err.message,
+          type: 'error'
+        });
+      } finally {
+        btnAuthSyncGaioUsers.disabled = false;
+      }
+    });
+  }
+
+  if (btnIngestGaioJson) {
+    btnIngestGaioJson.addEventListener('click', async () => {
+      if (!window.PapagaioAPI || !gaioManualJsonInput) return;
+      const rawText = gaioManualJsonInput.value.trim();
+      if (!rawText) {
+        showToast({
+          title: 'JSON vazio',
+          message: 'Cole o array JSON retornado pela API antes de salvar.',
+          type: 'warning'
+        });
+        return;
+      }
+
+      let parsedJson;
+      try {
+        parsedJson = JSON.parse(rawText);
+      } catch (_err) {
+        showToast({
+          title: 'JSON inválido',
+          message: 'Verifique a sintaxe do JSON colado (deve ser um array válido).',
+          type: 'error'
+        });
+        return;
+      }
+
+      btnIngestGaioJson.disabled = true;
+      try {
+        const payload = await window.PapagaioAPI.ingestGaioUsersJson(parsedJson);
+        applyGaioUsersPayload(payload);
+        loadIngestionLogs();
+        gaioManualJsonInput.value = '';
+        if (gaioUsersAuthPanel) gaioUsersAuthPanel.classList.add('hidden');
+        if (btnToggleGaioAuthPanel) btnToggleGaioAuthPanel.setAttribute('aria-expanded', 'false');
+        showToast({
+          title: 'Usuários Ingeridos no Backend!',
+          message: `${payload.recordsIngested} nome(s) persistido(s) no SQLite (pronto para histórico).`,
+          type: 'success',
+          duration: 4000
+        });
+      } catch (err) {
+        showToast({
+          title: 'Erro ao ingerir JSON',
+          message: err.message,
+          type: 'error'
+        });
+      } finally {
+        btnIngestGaioJson.disabled = false;
+      }
+    });
+  }
+
+  // ==========================================================================
   // INICIALIZAÇÃO E POLLING EM TEMPO REAL
   // ==========================================================================
   const savedView = localStorage.getItem('papagaio_active_view') || 'telemetry';
@@ -1342,6 +1649,7 @@
 
   hydrateUserProfileFromBackend();
   loadTelemetryData();
+  loadGaioUsers();
   loadKanbanData();
   loadIngestionLogs();
 

@@ -310,6 +310,7 @@ function getLastExternalMeta() {
 }
 
 module.exports = {
+  recordIngestionLog,
   syncExternalTelemetry,
   syncExternalKanban,
   syncAll,

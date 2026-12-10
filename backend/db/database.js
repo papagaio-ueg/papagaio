@@ -106,6 +106,35 @@ function initSchema(db) {
 
     CREATE INDEX IF NOT EXISTS idx_ingestion_created_at
       ON ingestion_logs (created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS gaio_users (
+      id INTEGER PRIMARY KEY,
+      nome TEXT NOT NULL,
+      email TEXT,
+      professor INTEGER NOT NULL DEFAULT 0,
+      is_global_manager INTEGER NOT NULL DEFAULT 0,
+      aba_daniel_access INTEGER NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1,
+      raw_json TEXT,
+      source_url TEXT NOT NULL,
+      first_seen_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS gaio_users_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      total_users INTEGER NOT NULL DEFAULT 0,
+      professors_count INTEGER NOT NULL DEFAULT 0,
+      managers_count INTEGER NOT NULL DEFAULT 0,
+      aba_daniel_count INTEGER NOT NULL DEFAULT 0,
+      source_url TEXT NOT NULL,
+      status TEXT NOT NULL,
+      names_snapshot_json TEXT,
+      recorded_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_gaio_users_history_time
+      ON gaio_users_history (recorded_at DESC);
   `);
 }
 

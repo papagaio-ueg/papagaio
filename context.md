@@ -82,6 +82,7 @@ O dashboard do PAPAGaio consolida os dados operacionais do Kanban e do Gaio:
 5. **Painel de Telemetria, Usuários e Ingestão de Dados (Visão Telemetria & Infra):**
    * Filtro por aplicação (`Todas`, `Gaio Core API`, `PostgreSQL DB`, `Gaio Auth & SSO`, `Frontend Web`, `Worker Jobs`) e por período histórico (**Dia / 24h**, **Semana / 7d**, **Mês / 30d**, **Ano / 12m**).
    * Estatísticas dinâmicas de **Mínimo, Média e Máximo** para **CPU (%)**, **Memória RAM (GB e %)** e **Número de Usuários**, além de **Uptime**, **Requisições/s**, temperatura e mostradores em tempo real (polling via `GET /api/telemetry/realtime`).
+   * **Lista de Usuários da API Gaio (abaixo do gráfico de consumo de memória/CPU):** Consumo intermediado pelo backend (`GET /api/gaio/users`, `POST /api/gaio/users/sync`, `POST /api/ingest/gaio-users`) a partir de `https://gestorgaio.com.br/api/admin/daniel-tab/users`, persistindo os usuários (chave `"nome"`) na tabela `gaio_users` e snapshots em `gaio_users_history` no SQLite para futura implementação de histórico.
    * Botão de ingestão imediata (`POST /api/ingest/sync`) e tabela de auditoria em tempo real (`GET /api/ingest/logs`) exibindo endpoints consumidos, status, latência em ms e registros ingeridos.
 
 ---
@@ -90,8 +91,9 @@ O dashboard do PAPAGaio consolida os dados operacionais do Kanban e do Gaio:
 * **Saúde:** `GET /api/health`
 * **Autenticação & Perfil:** `POST /api/auth/register/start`, `POST /api/auth/register/resend`, `POST /api/auth/register/confirm`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/profile`, `PUT /api/profile`
 * **Telemetria Histórica e Tempo Real:** `GET /api/telemetry/applications`, `GET /api/telemetry/metrics?app=<id>&period=<dia|semana|mes|ano>`, `GET /api/telemetry/realtime?app=<id>`
+* **Usuários Gaio (via Backend):** `GET /api/gaio/users`, `POST /api/gaio/users/sync`, `GET /api/gaio/users/history`
 * **Kanban:** `GET /api/kanban/summary`, `GET /api/kanban/tasks`
-* **Ingestão de Dados & Adapters:** `POST /api/ingest/sync`, `POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `GET /api/ingest/logs`, `GET /api/ingest/adapters`
+* **Ingestão de Dados & Adapters:** `POST /api/ingest/sync`, `POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `POST /api/ingest/gaio-users`, `GET /api/ingest/logs`, `GET /api/ingest/adapters`
 
 ---
 
@@ -112,11 +114,13 @@ papagaio/
 │   │   └── authMiddleware.js      # Validação de Bearer Token
 │   ├── routes/
 │   │   ├── authRoutes.js          # Rotas de autenticação e perfil
+│   │   ├── gaioRoutes.js          # Rotas dos usuários Gaio (daniel-tab/users + histórico)
 │   │   ├── telemetryRoutes.js     # Rotas de telemetria histórica e tempo real
 │   │   ├── kanbanRoutes.js        # Rotas do resumo e tarefas do Kanban
 │   │   └── ingestionRoutes.js     # Rotas de sincronização externa, ingestão JSON direta e logs
 │   ├── services/
 │   │   ├── authService.js         # Regras de cadastro, scrypt, sessões e perfil
+│   │   ├── gaioUsersService.js    # Sincronização, persistência SQLite e histórico de usuários Gaio
 │   │   ├── ingestionService.js    # Pipeline de ingestão e auditoria
 │   │   ├── telemetryService.js    # Agregações históricas (dia/semana/mês/ano) e min/média/máx
 │   │   └── kanbanService.js       # Cálculos de KPIs, funil, disciplinas, gargalos e linha do tempo

@@ -171,6 +171,32 @@
 
     getIngestionLogs(limit = 15) {
       return request(`/ingest/logs?limit=${limit}`);
+    },
+
+    // Usuários Gaio (gestorgaio.com.br via Backend)
+    getGaioUsers() {
+      return request('/gaio/users');
+    },
+
+    syncGaioUsers(authOptions = null) {
+      if (authOptions && (authOptions.sessionCookie || authOptions.bearerToken)) {
+        return request('/gaio/users/sync', {
+          method: 'POST',
+          body: authOptions
+        });
+      }
+      return request('/gaio/users/sync');
+    },
+
+    getGaioUsersHistory(limit = 30) {
+      return request(`/gaio/users/history?limit=${limit}`);
+    },
+
+    ingestGaioUsersJson(payload) {
+      return request('/ingest/gaio-users', {
+        method: 'POST',
+        body: payload
+      });
     }
   };
 })(window);

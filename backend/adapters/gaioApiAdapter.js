@@ -13,25 +13,66 @@ const env = require('../config/env');
  *
  * Nenhuma rota, banco SQLite ou arquivo do Frontend precisará ser alterado!
  */
-async function gaioFetch(path) {
-  const url = `${env.GAIO_API_URL.replace(/\/$/, '')}${path}`;
+async function gaioFetch(pathOrUrl, options = {}) {
+  const isAbsolute = /^https?:\/\//i.test(pathOrUrl);
+  const url = isAbsolute ? pathOrUrl : `${env.GAIO_API_URL.replace(/\/$/, '')}${pathOrUrl}`;
   const start = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), env.GAIO_TIMEOUT_MS);
 
   try {
-    const headers = { 'Accept': 'application/json' };
-    if (env.GAIO_API_TOKEN) {
-      headers['Authorization'] = `Bearer ${env.GAIO_API_TOKEN}`;
+    const headers = {
+      'Accept': 'application/json'
+    };
+
+    const bearerToken = (options.bearerToken || env.GAIO_API_TOKEN || '').trim();
+    if (bearerToken) {
+      headers['Authorization'] = bearerToken.startsWith('Bearer ')
+        ? bearerToken
+        : `Bearer ${bearerToken}`;
     }
 
-    const res = await fetch(url, { signal: controller.signal, headers });
-    const latencyMs = Date.now() - start;
-    if (!res.ok) {
-      throw new Error(`Gaio API HTTP ${res.status} em ${url}`);
+    const sessionCookie = (options.sessionCookie || env.GAIO_SESSION_COOKIE || '').trim();
+    if (sessionCookie) {
+      headers['Cookie'] = sessionCookie.includes('=')
+        ? sessionCookie
+        : `SESSION=${sessionCookie}`;
     }
-    const data = await res.json();
-    return { data, latencyMs, url };
+
+    const res = await fetch(url, {
+      method: 'GET',
+      signal: controller.signal,
+      headers
+    });
+    const latencyMs = Date.now() - start;
+    const rawText = await res.text();
+
+    let parsed = null;
+    try {
+      parsed = rawText ? JSON.parse(rawText) : null;
+    } catch (_err) {
+      parsed = null;
+    }
+
+    if (!res.ok) {
+      const errMsg = (parsed && (parsed.error || parsed.message)) || rawText || `HTTP ${res.status}`;
+      const error = new Error(`Gaio API HTTP ${res.status} em ${url}: ${errMsg}`);
+      error.httpStatus = res.status;
+      error.latencyMs = latencyMs;
+      error.url = url;
+      error.upstreamMessage = String(errMsg).trim();
+      throw error;
+    }
+
+    return { data: parsed, latencyMs, url, status: res.status };
+  } catch (err) {
+    if (err.httpStatus) throw err;
+    const error = new Error(err.name === 'AbortError' ? `Timeout ao acessar ${url}` : err.message);
+    error.httpStatus = 0;
+    error.latencyMs = Date.now() - start;
+    error.url = url;
+    error.upstreamMessage = error.message;
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -40,6 +81,22 @@ async function gaioFetch(path) {
 const gaioApiAdapter = {
   name: 'gaio',
   description: 'Adapter oficial das APIs do Ecossistema Gaio (UEG)',
+
+  async fetchDanielTabUsers(options = {}) {
+    const targetUrl = options.url || env.GAIO_USERS_API_URL;
+    const { data, latencyMs, url, status } = await gaioFetch(targetUrl, options);
+
+    const rawList = Array.isArray(data)
+      ? data
+      : (data && (data.users || data.items || data.content || data.data)) || [];
+
+    return {
+      users: Array.isArray(rawList) ? rawList : [],
+      latencyMs,
+      url,
+      status
+    };
+  },
 
   async fetchTelemetrySnapshot() {
     const nowIso = new Date().toISOString();

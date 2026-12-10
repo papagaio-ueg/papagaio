@@ -149,7 +149,9 @@ Status do Projeto: 🟢 **Concluído e Atualizado**
 ---
 
 ## 🔜 Próxima Fase (Integração Oficial com o Ecossistema Gaio)
-- [ ] Receber URLs oficiais, contratos JSON e credenciais das APIs do Gaio (UEG)
+- [x] Proxy backend e persistência SQLite (`gaio_users` + `gaio_users_history`) para `https://gestorgaio.com.br/api/admin/daniel-tab/users` via `GET /api/gaio/users`, `POST /api/gaio/users/sync` e `POST /api/ingest/gaio-users`
+- [x] Exibição da lista de todos os nomes (`"nome"`) dos usuários abaixo do gráfico de consumo de memória/CPU no `dashboard.html`
+- [ ] Configurar `GAIO_SESSION_COOKIE` / `GAIO_API_TOKEN` no `.env` (quando autenticando diretamente o backend no servidor Gaio) e expandir painel de histórico temporal de usuários
 - [ ] Configurar `DATA_PROVIDER=gaio`, `GAIO_API_URL` e `GAIO_API_TOKEN` no `.env`
 - [ ] Ajustar o mapeamento dos campos finais em `backend/adapters/gaioApiAdapter.js`
 - [ ] (Opcional) Migrar persistência de SQLite local para PostgreSQL de produção
