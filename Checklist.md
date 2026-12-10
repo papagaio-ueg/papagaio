@@ -116,3 +116,41 @@ Status do Projeto: 🟢 **Concluído e Atualizado**
   - [x] Termômetro de temperatura com indicador deslizante
   - [x] Métricas de Uptime (99.98%), Requisições por segundo e Usuários online
 - [x] Tabela detalhada de serviços com barras de consumo instantâneo e botão de filtro rápido
+
+---
+
+## 🔌 Fase 8: Backend REST, Banco Histórico SQLite e Ingestão de APIs Externas (`backend/` e `js/api.js`)
+- [x] Estruturação do backend em **Node.js + Express** (`backend/server.js`, `package.json`, `.env.example`, `.gitignore`)
+- [x] Persistência histórica local com **SQLite nativo (`node:sqlite`)** em `backend/db/database.js`:
+  - [x] Tabelas `users`, `verification_codes`, `sessions`, `applications`, `telemetry_samples`, `kanban_tasks` e `ingestion_logs`
+  - [x] Seed histórico automático (`backend/db/seed.js`) cobrindo **Dia (24h)**, **Semana (7d)**, **Mês (30d)** e **Ano (12m)** + conta demo (`aluno@ueg.br` / `123456`)
+- [x] Arquitetura de **Adapters** (`backend/adapters/`) desacoplada para facilitar a troca futura pelas APIs do Gaio:
+  - [x] `PublicApisAdapter` consumindo APIs públicas reais da internet (**JSONPlaceholder**, **DummyJSON**, **Open-Meteo**) + métricas reais do Host OS (`os`/`process`) com fallback offline seguro
+  - [x] `GaioApiAdapter` pronto com contratos normalizados para ativação via `DATA_PROVIDER=gaio` no `.env`
+- [x] Motor de **Ingestão de Dados** (`backend/services/ingestionService.js` e `backend/routes/ingestionRoutes.js`):
+  - [x] Ingestão inicial ao subir o servidor + agendamento periódico configurável
+  - [x] Sincronização manual sob demanda via `POST /api/ingest/sync`
+  - [x] Rotas de **ingestão direta via JSON** (`POST /api/ingest/telemetry` e `POST /api/ingest/kanban`)
+  - [x] Auditoria completa das ingestões (`GET /api/ingest/logs`) exibida em tabela no Dashboard
+- [x] Rotas REST de **Autenticação e Perfil** (`backend/routes/authRoutes.js`, `backend/services/authService.js`):
+  - [x] Cadastro com validação de código numérico de 6 dígitos persistido no SQLite
+  - [x] Senhas protegidas com `crypto.scrypt` + autenticação via Bearer Token (`authMiddleware.js`)
+  - [x] Leitura e atualização de perfil (nome e foto/avatar) via `GET/PUT /api/profile`
+- [x] Rotas REST de **Telemetria e Kanban** (`telemetryRoutes.js`, `kanbanRoutes.js`):
+  - [x] Métricas agregadas de **Máximo, Mínimo e Média** para **CPU**, **Memória RAM** e **Número de Usuários** por período (`dia`, `semana`, `mes`, `ano`) e por aplicação
+  - [x] Endpoint de tempo real (`GET /api/telemetry/realtime`) alimentando tacômetros, temperatura, uptime, requisições/s e usuários ativos
+  - [x] Resumo e tarefas do Kanban (`GET /api/kanban/summary` e `GET /api/kanban/tasks`) alimentados por JSONPlaceholder
+- [x] Integração completa do Frontend (`js/api.js`, `js/auth.js`, `js/dashboard.js`, `index.html`, `dashboard.html`, `css/style.css`):
+  - [x] Cliente HTTP centralizado (`js/api.js`) com suporte a Bearer Token
+  - [x] Card de estatísticas de **Número de Usuários (Mínimo / Média / Máximo)** + opção **Usuários** no gráfico de telemetria
+  - [x] Botões **🔄 Ingerir APIs Agora** e **🔄 Sincronizar Kanban** + painel de **Logs de Ingestão**
+  - [x] Testes automatizados ponta a ponta validando todos os endpoints REST, ingestão ao vivo e persistência no SQLite
+
+---
+
+## 🔜 Próxima Fase (Integração Oficial com o Ecossistema Gaio)
+- [ ] Receber URLs oficiais, contratos JSON e credenciais das APIs do Gaio (UEG)
+- [ ] Configurar `DATA_PROVIDER=gaio`, `GAIO_API_URL` e `GAIO_API_TOKEN` no `.env`
+- [ ] Ajustar o mapeamento dos campos finais em `backend/adapters/gaioApiAdapter.js`
+- [ ] (Opcional) Migrar persistência de SQLite local para PostgreSQL de produção
+

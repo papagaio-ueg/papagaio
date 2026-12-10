@@ -6,9 +6,19 @@ O **PAPAGaio** é uma plataforma de inteligência analítica e dashboard educaci
 ---
 
 ## 2. Tecnologias e Decisões de Arquitetura
-* **HTML5:** Marcação semântica das páginas para acessibilidade, clareza estrutural e SEO.
-* **CSS3:** Estilização moderna (CSS Variables, Flexbox, CSS Grid), layout fluido e responsividade total (*mobile-first*, tablets e desktops).
-* **Biblioteca de Gráficos:** **Chart.js (CDN)** para renderização de gráficos responsivos, interativos e com animações fluidas (Rosca, Barras Horizontais, Linhas e Medidores).
+* **Front-end:**
+  * **HTML5:** Marcação semântica das páginas para acessibilidade, clareza estrutural e SEO.
+  * **CSS3:** Estilização moderna (CSS Variables, Flexbox, CSS Grid), layout fluido e responsividade total (*mobile-first*, tablets e desktops).
+  * **JavaScript (Vanilla) + Cliente HTTP (`js/api.js`):** Comunicação centralizada com a API REST `/api/*` via `fetch`, autenticação por Bearer Token e fallback local transparente.
+  * **Biblioteca de Gráficos:** **Chart.js (CDN)** para renderização de gráficos responsivos, interativos e com animações fluidas (Rosca, Barras Horizontais, Linhas e Medidores).
+* **Back-end e Persistência:**
+  * **Node.js (v26+) + Express:** Servidor unificado na porta `3000` que serve tanto as rotas REST (`/api/*`) quanto os arquivos estáticos do front-end.
+  * **SQLite Local (`node:sqlite` nativo):** Banco relacional leve em `data/papagaio.db` (com WAL e índices temporais) armazenando histórico de métricas por dia/semana/mês/ano, tarefas do Kanban, usuários, sessões e logs de auditoria de ingestão — com schema pronto para migração futura para PostgreSQL.
+  * **Segurança de Autenticação:** Senhas com hash `crypto.scrypt` + salt aleatório, tokens de sessão Bearer (expiração de 7 dias) e códigos de verificação de 6 dígitos armazenados no banco com expiração de 15 minutos.
+  * **Arquitetura de Adapters (`backend/adapters/`):**
+    * **`publicApisAdapter.js` (Ativo via `DATA_PROVIDER=public`):** Consome APIs públicas reais da internet (**JSONPlaceholder**, **DummyJSON**, **Open-Meteo**) e métricas reais do sistema operacional (`os` / `process`) para validar todo o fluxo ponta a ponta.
+    * **`gaioApiAdapter.js` (Pronto para `DATA_PROVIDER=gaio`):** Contrato idêntico pronto para plugar as APIs oficiais do ecossistema Gaio via variáveis de ambiente (`GAIO_API_URL`, `GAIO_API_TOKEN`) sem alterar rotas, banco ou front-end.
+  * **Motor de Ingestão de Dados (`backend/services/ingestionService.js`):** Suporta sincronização sob demanda (`POST /api/ingest/sync`), agendamento automático periódico (`INGEST_INTERVAL_SECONDS`) e **ingestão direta de JSON via rota** (`POST /api/ingest/telemetry` e `POST /api/ingest/kanban`), registrando cada execução na tabela `ingestion_logs`.
 * **Paleta de Cores Oficial (Dark Slate & Cores da Arara):**
   * **Emblema Oficial:** Círculo minimalista escuro com a arara geométrica estilizada em Azul Royal, Verde Esmeralda, Bico Laranja e face Branca.
   * **Superfícies Dark Slate:** `#0B1120` (Fundo principal da aplicação), `#162032` (Superfície dos cards e containers), `#101927` (Painéis internos e inputs).
@@ -67,24 +77,65 @@ O dashboard do PAPAGaio consolida os dados operacionais do Kanban e do Gaio:
    * Identificação dos gargalos e prazos da semana com cards contrastantes no tema Dark Slate (100% de legibilidade).
 
 4. **Painel de Histórico e Linha do Tempo de Produtividade:**
-   * Gráfico de evolução temporal de conclusão de tarefas em Verde Esmeralda e Azul Royal ao longo das semanas.
+   * Gráfico de evolução temporal de conclusão de tarefas em Verde Esmeralda e Azul Royal ao longo das semanas, alimentado dinamicamente pela rota `GET /api/kanban/summary`.
+
+5. **Painel de Telemetria, Usuários e Ingestão de Dados (Visão Telemetria & Infra):**
+   * Filtro por aplicação (`Todas`, `Gaio Core API`, `PostgreSQL DB`, `Gaio Auth & SSO`, `Frontend Web`, `Worker Jobs`) e por período histórico (**Dia / 24h**, **Semana / 7d**, **Mês / 30d**, **Ano / 12m**).
+   * Estatísticas dinâmicas de **Mínimo, Média e Máximo** para **CPU (%)**, **Memória RAM (GB e %)** e **Número de Usuários**, além de **Uptime**, **Requisições/s**, temperatura e mostradores em tempo real (polling via `GET /api/telemetry/realtime`).
+   * Botão de ingestão imediata (`POST /api/ingest/sync`) e tabela de auditoria em tempo real (`GET /api/ingest/logs`) exibindo endpoints consumidos, status, latência em ms e registros ingeridos.
+
+---
+
+## 3.3. Contratos da API REST (`/api/*`)
+* **Saúde:** `GET /api/health`
+* **Autenticação & Perfil:** `POST /api/auth/register/start`, `POST /api/auth/register/resend`, `POST /api/auth/register/confirm`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/profile`, `PUT /api/profile`
+* **Telemetria Histórica e Tempo Real:** `GET /api/telemetry/applications`, `GET /api/telemetry/metrics?app=<id>&period=<dia|semana|mes|ano>`, `GET /api/telemetry/realtime?app=<id>`
+* **Kanban:** `GET /api/kanban/summary`, `GET /api/kanban/tasks`
+* **Ingestão de Dados & Adapters:** `POST /api/ingest/sync`, `POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `GET /api/ingest/logs`, `GET /api/ingest/adapters`
 
 ---
 
 ## 4. Estrutura de Arquivos do Repositório
 ```text
 papagaio/
-├── assets/             # Logotipos e Favicon PNG de alta resolução gerados a partir do novo emblema
+├── backend/
+│   ├── adapters/
+│   │   ├── index.js               # Seleção dinâmica entre PublicApisAdapter e GaioApiAdapter
+│   │   ├── publicApisAdapter.js   # Consumo de APIs públicas reais (JSONPlaceholder, DummyJSON, Open-Meteo + OS)
+│   │   └── gaioApiAdapter.js      # Esqueleto pronto para integração com as APIs oficiais do Gaio
+│   ├── config/
+│   │   └── env.js                 # Variáveis de ambiente (.env) e configurações globais
+│   ├── db/
+│   │   ├── database.js            # Conexão SQLite nativo (node:sqlite) e criação do schema
+│   │   └── seed.js                # Seed histórico (12 meses) e conta demo (aluno@ueg.br)
+│   ├── middleware/
+│   │   └── authMiddleware.js      # Validação de Bearer Token
+│   ├── routes/
+│   │   ├── authRoutes.js          # Rotas de autenticação e perfil
+│   │   ├── telemetryRoutes.js     # Rotas de telemetria histórica e tempo real
+│   │   ├── kanbanRoutes.js        # Rotas do resumo e tarefas do Kanban
+│   │   └── ingestionRoutes.js     # Rotas de sincronização externa, ingestão JSON direta e logs
+│   ├── services/
+│   │   ├── authService.js         # Regras de cadastro, scrypt, sessões e perfil
+│   │   ├── ingestionService.js    # Pipeline de ingestão e auditoria
+│   │   ├── telemetryService.js    # Agregações históricas (dia/semana/mês/ano) e min/média/máx
+│   │   └── kanbanService.js       # Cálculos de KPIs, funil, disciplinas, gargalos e linha do tempo
+│   └── server.js                  # Servidor Express (API REST + Frontend estático + agendamento)
+├── assets/                        # Logotipos e Favicon PNG de alta resolução
 ├── css/
-│   └── style.css       # Folha de estilo unificada (Tema Dark Slate Arara)
+│   └── style.css                  # Folha de estilo unificada (Tema Dark Slate Arara + Drivy)
 ├── js/
-│   ├── auth.js         # Lógica de autenticação, transições e validações
-│   └── dashboard.js    # Lógica de renderização de gráficos Chart.js no tema escuro
-├── dashboard.html      # Visão analítica pós-login em tema Dark Slate
-├── index.html          # Ponto de entrada (Login, Registro e Verificação de E-mail)
-├── context.md          # Especificação e arquitetura do projeto
-├── Checklist.md        # Acompanhamento detalhado das etapas e entregas
-└── README.md           # Apresentação geral do repositório
+│   ├── api.js                     # Cliente HTTP centralizado para comunicação com /api/*
+│   ├── auth.js                    # Lógica de autenticação integrada ao backend (com fallback local)
+│   └── dashboard.js               # Dashboard analítico (Telemetria, Usuários, Logs e Kanban) via API
+├── dashboard.html                 # Visão analítica pós-login em tema Dark Slate
+├── index.html                     # Ponto de entrada (Login, Registro e Verificação de E-mail)
+├── .env.example                   # Modelo de configuração de ambiente e DATA_PROVIDER
+├── .gitignore                     # Ignora node_modules/, .env e data/*.db
+├── package.json                   # Dependências Express/CORS/dotenv e scripts start/dev
+├── context.md                     # Especificação e arquitetura completa do projeto
+├── Checklist.md                   # Acompanhamento detalhado das etapas e entregas
+└── README.md                      # Apresentação geral e instruções de execução
 ```
 
 ---
