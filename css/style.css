@@ -3366,3 +3366,84 @@ body.modal-open {
     flex-direction: column;
   }
 }
+
+/* ==========================================================================
+   EXPLORADOR DE TAREFAS DO GAIO BRIDGE (ABA FLUXO KANBAN)
+   ========================================================================== */
+.gaio-tasks-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 22px;
+  margin-top: 24px;
+  box-shadow: var(--shadow-sm);
+  border-top: 3px solid #10B981;
+}
+
+.gaio-tasks-select {
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-color);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 6px;
+  outline: none;
+  max-width: 220px;
+  cursor: pointer;
+}
+
+.gaio-tasks-select:focus {
+  border-color: #10B981;
+}
+
+.gaio-tasks-select option {
+  background: #0B1120;
+  color: #FFFFFF;
+}
+
+.gaio-status-breakdown-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.gaio-tasks-table-wrap {
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+.gaio-task-title-main {
+  font-weight: 700;
+  color: #FFFFFF;
+  display: block;
+  margin-bottom: 3px;
+}
+
+.gaio-task-project-sub {
+  font-size: 0.74rem;
+  color: #93C5FD;
+}
+
+.gaio-task-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.gaio-task-progress-track {
+  width: 72px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.gaio-task-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3B82F6, #10B981);
+  border-radius: 999px;
+}

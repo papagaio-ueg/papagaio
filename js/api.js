@@ -197,6 +197,27 @@
         method: 'POST',
         body: payload
       });
+    },
+
+    // Tarefas GAIO Bridge (/api/sso/bridge/papagaio via Backend)
+    getGaioTasks(filters = {}) {
+      const qs = new URLSearchParams(filters).toString();
+      return request(`/gaio/tasks${qs ? `?${qs}` : ''}`);
+    },
+
+    syncGaioTasks() {
+      return request('/gaio/tasks/sync');
+    },
+
+    getGaioTasksHistory(limit = 30) {
+      return request(`/gaio/tasks/history?limit=${limit}`);
+    },
+
+    ingestGaioTasksJson(payload) {
+      return request('/ingest/gaio-tasks', {
+        method: 'POST',
+        body: payload
+      });
     }
   };
 })(window);

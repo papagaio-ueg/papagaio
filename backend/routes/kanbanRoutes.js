@@ -14,8 +14,11 @@ router.get('/summary', (_req, res) => {
 router.get('/tasks', (req, res) => {
   const tasks = kanbanService.listTasks({
     status: req.query.status || null,
-    tag: req.query.tag || null,
-    limit: req.query.limit || 50
+    rawStatus: req.query.rawStatus || null,
+    tag: req.query.project || req.query.tag || null,
+    assignee: req.query.assignee || null,
+    search: req.query.search || null,
+    limit: req.query.limit || 100
   });
   res.json({
     ok: true,

@@ -875,10 +875,10 @@
       <article class="panel-card panel-col-7">
         <div class="panel-header">
           <div class="panel-title-area">
-            <h2 class="panel-title">Carga por Disciplina / Tag</h2>
-            <span class="panel-subtitle">Mapeamento de esforço e demanda por etiqueta</span>
+            <h2 class="panel-title">Carga por Projeto / Disciplina</h2>
+            <span class="panel-subtitle">Top projetos por volume de tarefas registradas</span>
           </div>
-          <span class="panel-badge">Disciplinas</span>
+          <span class="panel-badge">Projetos</span>
         </div>
 
         <div class="chart-container-relative">
@@ -949,7 +949,7 @@
         <div class="panel-header">
           <div class="panel-title-area">
             <h2 class="panel-title">Evolução e Ritmo de Entregas</h2>
-            <span class="panel-subtitle">Acompanhamento contínuo ao longo das últimas 4 semanas</span>
+            <span class="panel-subtitle" id="kanbanTimelineSubtitle">Acompanhamento contínuo ao longo do período</span>
           </div>
           <span class="panel-badge">Linha do Tempo</span>
         </div>
@@ -960,6 +960,69 @@
       </article>
 
     </div>
+
+    <!-- ========================================================
+         EXPLORADOR DE TAREFAS DO GAIO BRIDGE (VIA BACKEND)
+         ======================================================== -->
+    <article class="gaio-tasks-card" id="gaioTasksSection" aria-label="Tarefas do GAIO Bridge">
+      <div class="gaio-users-header">
+        <div class="chart-header-left">
+          <h3>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 11l3 3L22 4"></path>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+            <span>Tarefas GAIO (SSO Bridge)</span>
+          </h3>
+          <p>Origem: https://gestorgaio.com.br/api/sso/bridge/papagaio (persistido no SQLite via Backend /api/kanban/tasks)</p>
+        </div>
+
+        <div class="gaio-users-controls">
+          <span class="telemetry-period-indicator" id="gaioTasksCountBadge">0 tarefas</span>
+          <select id="gaioTasksProjectFilter" class="gaio-tasks-select" aria-label="Filtrar por projeto">
+            <option value="">Todos os Projetos</option>
+          </select>
+          <select id="gaioTasksStatusFilter" class="gaio-tasks-select" aria-label="Filtrar por status">
+            <option value="">Todos os Status</option>
+          </select>
+          <input
+            type="search"
+            id="gaioTasksSearchInput"
+            class="gaio-users-search"
+            placeholder="Buscar título ou responsável..."
+            aria-label="Buscar tarefa ou responsável"
+          >
+        </div>
+      </div>
+
+      <div class="gaio-users-summary-row" id="gaioTasksSummaryRow">
+        <span class="gaio-summary-pill">Progresso Médio: <strong id="gaioTasksAvgProgress">0%</strong></span>
+        <span class="gaio-summary-pill">Valor Total: <strong id="gaioTasksTotalValor">0</strong></span>
+        <span class="gaio-summary-pill">Projetos: <strong id="gaioTasksProjectsCount">0</strong></span>
+        <span class="gaio-summary-pill">Snapshots no Histórico: <strong id="gaioTasksHistoryCount">0</strong></span>
+      </div>
+
+      <div class="gaio-status-breakdown-row" id="gaioTasksStatusBreakdown"></div>
+
+      <div class="table-responsive-wrapper gaio-tasks-table-wrap">
+        <table class="telemetry-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Título &amp; Projeto</th>
+              <th>Status &amp; Progresso</th>
+              <th>Responsável</th>
+              <th>Prioridade / Valor</th>
+              <th>Data Criação</th>
+            </tr>
+          </thead>
+          <tbody id="gaioTasksTableBody">
+            <tr><td colspan="6" style="text-align:center; color: var(--text-muted);">Carregando tarefas do backend...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+
     </section> <!-- Fim do #viewKanban -->
   </main>
 

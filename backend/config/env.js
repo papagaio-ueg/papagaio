@@ -13,6 +13,8 @@ const env = {
   SQLITE_PATH: path.resolve(ROOT_DIR, process.env.SQLITE_PATH || './data/papagaio.db'),
   GAIO_API_URL: process.env.GAIO_API_URL || 'https://api.gaio.ueg.br/v1',
   GAIO_USERS_API_URL: process.env.GAIO_USERS_API_URL || 'https://gestorgaio.com.br/api/admin/daniel-tab/users',
+  GAIO_BRIDGE_URL: process.env.GAIO_BRIDGE_URL || 'https://gestorgaio.com.br/api/sso/bridge/papagaio',
+  GAIO_SSO_KEY: process.env.GAIO_SSO_KEY || 'gaio_sso_40c0db1115e9e73361d3b70d6887b2219e2b3f17',
   GAIO_API_TOKEN: process.env.GAIO_API_TOKEN || '',
   GAIO_SESSION_COOKIE: process.env.GAIO_SESSION_COOKIE || process.env.GAIO_API_COOKIE || '',
   GAIO_TIMEOUT_MS: Number(process.env.GAIO_TIMEOUT_MS) || 8000

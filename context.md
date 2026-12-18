@@ -91,9 +91,9 @@ O dashboard do PAPAGaio consolida os dados operacionais do Kanban e do Gaio:
 * **Saúde:** `GET /api/health`
 * **Autenticação & Perfil:** `POST /api/auth/register/start`, `POST /api/auth/register/resend`, `POST /api/auth/register/confirm`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/profile`, `PUT /api/profile`
 * **Telemetria Histórica e Tempo Real:** `GET /api/telemetry/applications`, `GET /api/telemetry/metrics?app=<id>&period=<dia|semana|mes|ano>`, `GET /api/telemetry/realtime?app=<id>`
-* **Usuários Gaio (via Backend):** `GET /api/gaio/users`, `POST /api/gaio/users/sync`, `GET /api/gaio/users/history`
+* **Usuários & Tarefas Gaio (via Backend):** `GET /api/gaio/users`, `GET|POST /api/gaio/users/sync`, `GET /api/gaio/users/history`, `GET /api/gaio/tasks`, `GET|POST /api/gaio/tasks/sync`, `GET /api/gaio/tasks/history`
 * **Kanban:** `GET /api/kanban/summary`, `GET /api/kanban/tasks`
-* **Ingestão de Dados & Adapters:** `POST /api/ingest/sync`, `POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `POST /api/ingest/gaio-users`, `GET /api/ingest/logs`, `GET /api/ingest/adapters`
+* **Ingestão de Dados & Adapters:** `POST /api/ingest/sync`, `POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `POST /api/ingest/gaio-users`, `POST /api/ingest/gaio-tasks`, `GET /api/ingest/logs`, `GET /api/ingest/adapters`
 
 ---
 

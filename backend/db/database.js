@@ -5,6 +5,14 @@ const env = require('../config/env');
 
 let dbInstance = null;
 
+function ensureColumn(db, tableName, columnName, columnDef) {
+  const columns = db.prepare(`PRAGMA table_info(${tableName})`).all();
+  const exists = columns.some((c) => c.name === columnName);
+  if (!exists) {
+    db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnDef}`);
+  }
+}
+
 function initSchema(db) {
   db.exec(`
     PRAGMA journal_mode = WAL;
@@ -79,6 +87,17 @@ function initSchema(db) {
       external_id TEXT UNIQUE,
       title TEXT NOT NULL,
       status TEXT NOT NULL CHECK (status IN ('todo', 'doing', 'done')),
+      raw_status TEXT,
+      description TEXT,
+      progress INTEGER NOT NULL DEFAULT 0,
+      priority_num INTEGER,
+      valor REAL NOT NULL DEFAULT 0,
+      custo REAL NOT NULL DEFAULT 0,
+      complexity TEXT,
+      estimated_time TEXT,
+      project_id INTEGER,
+      project_name TEXT,
+      created_at_external TEXT,
       tag TEXT NOT NULL,
       assignee TEXT,
       due_date TEXT,
@@ -91,6 +110,24 @@ function initSchema(db) {
 
     CREATE INDEX IF NOT EXISTS idx_kanban_status
       ON kanban_tasks (status);
+
+    CREATE TABLE IF NOT EXISTS gaio_tasks_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      total_tasks INTEGER NOT NULL DEFAULT 0,
+      todo_count INTEGER NOT NULL DEFAULT 0,
+      doing_count INTEGER NOT NULL DEFAULT 0,
+      done_count INTEGER NOT NULL DEFAULT 0,
+      projects_count INTEGER NOT NULL DEFAULT 0,
+      total_valor REAL NOT NULL DEFAULT 0,
+      avg_progress REAL NOT NULL DEFAULT 0,
+      status_breakdown_json TEXT,
+      source_url TEXT NOT NULL,
+      snapshot_timestamp TEXT,
+      recorded_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_gaio_tasks_history_time
+      ON gaio_tasks_history (recorded_at DESC);
 
     CREATE TABLE IF NOT EXISTS ingestion_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -135,6 +172,26 @@ function initSchema(db) {
 
     CREATE INDEX IF NOT EXISTS idx_gaio_users_history_time
       ON gaio_users_history (recorded_at DESC);
+  `);
+
+  // Migrações idempotentes para bancos SQLite já existentes
+  ensureColumn(db, 'kanban_tasks', 'raw_status', 'TEXT');
+  ensureColumn(db, 'kanban_tasks', 'description', 'TEXT');
+  ensureColumn(db, 'kanban_tasks', 'progress', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn(db, 'kanban_tasks', 'priority_num', 'INTEGER');
+  ensureColumn(db, 'kanban_tasks', 'valor', 'REAL NOT NULL DEFAULT 0');
+  ensureColumn(db, 'kanban_tasks', 'custo', 'REAL NOT NULL DEFAULT 0');
+  ensureColumn(db, 'kanban_tasks', 'complexity', 'TEXT');
+  ensureColumn(db, 'kanban_tasks', 'estimated_time', 'TEXT');
+  ensureColumn(db, 'kanban_tasks', 'project_id', 'INTEGER');
+  ensureColumn(db, 'kanban_tasks', 'project_name', 'TEXT');
+  ensureColumn(db, 'kanban_tasks', 'created_at_external', 'TEXT');
+
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_kanban_project
+      ON kanban_tasks (project_name);
+    CREATE INDEX IF NOT EXISTS idx_kanban_source
+      ON kanban_tasks (source);
   `);
 }
 

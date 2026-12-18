@@ -432,12 +432,13 @@
     const kpiTotalTags = document.getElementById('kpiTotalTags');
     const kanbanSourceBadge = document.getElementById('kanbanSourceBadge');
 
-    if (kpiPendingWeek) kpiPendingWeek.textContent = summary.kpis.pendingWeek;
-    if (kpiCompletedMonth) kpiCompletedMonth.textContent = summary.kpis.completedMonth;
+    if (kpiPendingWeek) kpiPendingWeek.textContent = Number(summary.kpis.pendingWeek || 0).toLocaleString('pt-BR');
+    if (kpiCompletedMonth) kpiCompletedMonth.textContent = Number(summary.kpis.completedMonth || 0).toLocaleString('pt-BR');
     if (kpiOnTimeRate) kpiOnTimeRate.textContent = `${summary.kpis.onTimeRate}%`;
     if (kpiTotalTags) kpiTotalTags.textContent = summary.kpis.totalTags;
     if (kanbanSourceBadge && summary.meta && summary.meta.sources && summary.meta.sources.length) {
-      kanbanSourceBadge.textContent = `Fonte: ${summary.meta.sources[0]} (${summary.meta.totalTasks} tarefas)`;
+      const srcLabel = summary.meta.sources.includes('gaio-bridge') ? 'GAIO Bridge' : summary.meta.sources[0];
+      kanbanSourceBadge.textContent = `Fonte: ${srcLabel} (${Number(summary.meta.totalTasks || 0).toLocaleString('pt-BR')} tarefas)`;
     }
 
     // Legendas do Funil
@@ -497,12 +498,13 @@
       }
     }
 
-    // 3. Gráfico de Barras Horizontal (Carga por Disciplina / Tag)
+    // 3. Gráfico de Barras Horizontal (Carga por Projeto / Disciplina)
     const disciplineCanvas = document.getElementById('disciplineBarChart');
-    const discLabels = summary.disciplines.map(d => d.tag);
-    const discCounts = summary.disciplines.map(d => d.count);
-    const discMax = Math.max(10, ...discCounts) + 2;
-    const barColors = ['#3B82F6', '#10B981', '#F97316', '#60A5FA', '#34D399', '#A855F7'];
+    const topDisciplines = (summary.disciplines || []).slice(0, 10);
+    const discLabels = topDisciplines.map(d => d.tag.length > 28 ? `${d.tag.slice(0, 26)}…` : d.tag);
+    const discCounts = topDisciplines.map(d => d.count);
+    const discMax = Math.max(10, ...discCounts) + Math.max(2, Math.ceil(Math.max(10, ...discCounts) * 0.12));
+    const barColors = ['#3B82F6', '#10B981', '#F97316', '#60A5FA', '#34D399', '#A855F7', '#FBBF24', '#EC4899'];
 
     if (disciplineCanvas) {
       if (disciplineBarChart) {
@@ -633,9 +635,16 @@
     }
 
     // 5. Linha do Tempo de Entregas
+    const kanbanTimelineSubtitle = document.getElementById('kanbanTimelineSubtitle');
+    if (kanbanTimelineSubtitle && summary.timeline) {
+      kanbanTimelineSubtitle.textContent = summary.timeline.mode === 'monthly'
+        ? 'Distribuição mensal pela data de criação (GAIO Bridge)'
+        : 'Acompanhamento contínuo ao longo das últimas 4 semanas';
+    }
+
     const timelineCanvas = document.getElementById('timelineLineChart');
     if (timelineCanvas && summary.timeline) {
-      const maxVal = Math.max(10, ...summary.timeline.completed, ...summary.timeline.newDemands) + 4;
+      const maxVal = Math.max(10, ...summary.timeline.completed, ...summary.timeline.newDemands) + Math.max(4, Math.ceil(Math.max(10, ...summary.timeline.newDemands) * 0.12));
       if (timelineLineChart) {
         timelineLineChart.data.labels = summary.timeline.labels;
         timelineLineChart.data.datasets[0].data = summary.timeline.completed;
@@ -695,7 +704,7 @@
                 cornerRadius: 8
               }
             },
-            scales: {
+        scales: {
               y: {
                 beginAtZero: true,
                 max: maxVal,
@@ -711,6 +720,126 @@
         });
       }
     }
+
+    // 6. Resumo e filtros do Explorador de Tarefas GAIO
+    updateGaioTasksSummaryAndFilters(summary);
+  }
+
+  const gaioTasksProjectFilter = document.getElementById('gaioTasksProjectFilter');
+  const gaioTasksStatusFilter = document.getElementById('gaioTasksStatusFilter');
+  const gaioTasksSearchInput = document.getElementById('gaioTasksSearchInput');
+  const gaioTasksTableBody = document.getElementById('gaioTasksTableBody');
+  const gaioTasksCountBadge = document.getElementById('gaioTasksCountBadge');
+  const gaioTasksAvgProgress = document.getElementById('gaioTasksAvgProgress');
+  const gaioTasksTotalValor = document.getElementById('gaioTasksTotalValor');
+  const gaioTasksProjectsCount = document.getElementById('gaioTasksProjectsCount');
+  const gaioTasksHistoryCount = document.getElementById('gaioTasksHistoryCount');
+  const gaioTasksStatusBreakdown = document.getElementById('gaioTasksStatusBreakdown');
+
+  function updateGaioTasksSummaryAndFilters(summary) {
+    if (!summary) return;
+    if (gaioTasksAvgProgress) gaioTasksAvgProgress.textContent = `${summary.kpis?.avgProgress ?? 0}%`;
+    if (gaioTasksTotalValor) gaioTasksTotalValor.textContent = Number(summary.kpis?.totalValor || 0).toLocaleString('pt-BR');
+    if (gaioTasksProjectsCount) gaioTasksProjectsCount.textContent = Number(summary.meta?.projectsCount || summary.disciplines?.length || 0);
+    if (gaioTasksHistoryCount) gaioTasksHistoryCount.textContent = Number(summary.history?.snapshotsCount || 0);
+
+    if (gaioTasksStatusBreakdown && summary.statusBreakdown) {
+      const entries = Object.entries(summary.statusBreakdown).sort((a, b) => b[1] - a[1]);
+      gaioTasksStatusBreakdown.innerHTML = entries.map(([label, count]) => `
+        <span class="gaio-summary-pill">${escapeHtml(label)}: <strong>${Number(count).toLocaleString('pt-BR')}</strong></span>
+      `).join('');
+    }
+
+    if (gaioTasksProjectFilter && Array.isArray(summary.disciplines)) {
+      const currentVal = gaioTasksProjectFilter.value;
+      gaioTasksProjectFilter.innerHTML = '<option value="">Todos os Projetos</option>' +
+        summary.disciplines.map(d => `<option value="${escapeHtml(d.tag)}">${escapeHtml(d.tag)} (${d.count})</option>`).join('');
+      if (currentVal && summary.disciplines.some(d => d.tag === currentVal)) {
+        gaioTasksProjectFilter.value = currentVal;
+      }
+    }
+
+    if (gaioTasksStatusFilter && summary.statusBreakdown) {
+      const currentVal = gaioTasksStatusFilter.value;
+      const entries = Object.entries(summary.statusBreakdown).sort((a, b) => b[1] - a[1]);
+      gaioTasksStatusFilter.innerHTML = '<option value="">Todos os Status</option>' +
+        entries.map(([st, cnt]) => `<option value="${escapeHtml(st)}">${escapeHtml(st)} (${cnt})</option>`).join('');
+      if (currentVal && Object.prototype.hasOwnProperty.call(summary.statusBreakdown, currentVal)) {
+        gaioTasksStatusFilter.value = currentVal;
+      }
+    }
+  }
+
+  function renderGaioTasksTable(tasks) {
+    if (!gaioTasksTableBody) return;
+    if (gaioTasksCountBadge) {
+      gaioTasksCountBadge.textContent = `${tasks.length} tarefa(s) exibida(s)`;
+    }
+    if (!Array.isArray(tasks) || tasks.length === 0) {
+      gaioTasksTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">Nenhuma tarefa encontrada com os filtros atuais.</td></tr>';
+      return;
+    }
+
+    gaioTasksTableBody.innerHTML = tasks.map(t => {
+      const statusCls = t.status === 'done'
+        ? 'status-success'
+        : t.status === 'doing'
+          ? 'status-fallback'
+          : 'status-error';
+      const prioLabel = t.priority === 'urgent' ? 'P1 • Alta' : t.priority === 'high' ? 'P2 • Média' : `P${t.priorityNum || 3} • Normal`;
+      const createdFmt = t.createdAtExternal ? new Date(t.createdAtExternal).toLocaleDateString('pt-BR') : '--';
+      const rawIdDisplay = String(t.externalId || t.id).replace('gaio-task-', '');
+
+      return `
+        <tr>
+          <td style="font-weight: 700; color: #93C5FD; white-space: nowrap;">#${escapeHtml(rawIdDisplay)}</td>
+          <td>
+            <span class="gaio-task-title-main">${escapeHtml(t.title)}</span>
+            <span class="gaio-task-project-sub">${escapeHtml(t.projectName || t.tag)}</span>
+          </td>
+          <td>
+            <span class="ingestion-status-pill ${statusCls}">${escapeHtml(t.rawStatus || t.status)}</span>
+            <div class="gaio-task-progress-row">
+              <div class="gaio-task-progress-track">
+                <div class="gaio-task-progress-fill" style="width: ${Math.min(100, Math.max(0, Number(t.progress || 0)))}%;"></div>
+              </div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">${Number(t.progress || 0)}%</span>
+            </div>
+          </td>
+          <td style="font-size: 0.8rem; color: var(--text-secondary);">${escapeHtml(t.assignee || 'Não atribuído')}</td>
+          <td style="white-space: nowrap;">
+            <span style="font-size: 0.76rem; color: #FDE68A; font-weight: 600;">${escapeHtml(prioLabel)}</span>
+            <div style="font-size: 0.74rem; color: var(--text-muted);">Valor: ${Number(t.valor || 0).toLocaleString('pt-BR')}</div>
+          </td>
+          <td style="white-space: nowrap; font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(createdFmt)}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function loadGaioTasksList() {
+    if (!window.PapagaioAPI || !gaioTasksTableBody) return;
+    try {
+      const filters = { limit: 150 };
+      if (gaioTasksProjectFilter && gaioTasksProjectFilter.value) filters.tag = gaioTasksProjectFilter.value;
+      if (gaioTasksStatusFilter && gaioTasksStatusFilter.value) filters.rawStatus = gaioTasksStatusFilter.value;
+      if (gaioTasksSearchInput && gaioTasksSearchInput.value.trim()) filters.search = gaioTasksSearchInput.value.trim();
+
+      const res = await window.PapagaioAPI.getKanbanTasks(filters);
+      renderGaioTasksTable(res.tasks || []);
+    } catch (err) {
+      console.warn('[PAPAGaio] Erro ao carregar tarefas GAIO:', err.message);
+    }
+  }
+
+  if (gaioTasksProjectFilter) gaioTasksProjectFilter.addEventListener('change', loadGaioTasksList);
+  if (gaioTasksStatusFilter) gaioTasksStatusFilter.addEventListener('change', loadGaioTasksList);
+  if (gaioTasksSearchInput) {
+    let searchTimer = null;
+    gaioTasksSearchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadGaioTasksList, 220);
+    });
   }
 
   async function loadKanbanData() {
@@ -718,6 +847,7 @@
     try {
       const summary = await window.PapagaioAPI.getKanbanSummary();
       renderKanbanCharts(summary);
+      loadGaioTasksList();
     } catch (err) {
       console.warn('[PAPAGaio] Erro ao carregar Kanban do backend:', err.message);
     }
@@ -1304,13 +1434,16 @@
 
       const telCount = report.telemetry ? report.telemetry.recordsIngested : (report.recordsIngested || 0);
       const kanCount = report.kanban ? report.kanban.recordsIngested : 0;
+      const syncMsg = domain === 'kanban'
+        ? (report.cached
+          ? `GAIO Bridge offline (${report.error}). Mantidas ${report.cachedTasks} tarefas em cache no SQLite.`
+          : `Kanban atualizado com ${report.recordsIngested || kanCount} tarefas via ${report.provider === 'gaio' ? 'GAIO Bridge' : 'API externa'}.`)
+        : `APIs sincronizadas (${report.provider}): +${telCount} métricas e ${kanCount} tarefas salvas no SQLite.`;
 
       showToast({
-        title: 'Ingestão Concluída!',
-        message: domain === 'kanban'
-          ? `Kanban atualizado com ${report.recordsIngested || kanCount} tarefas via API externa.`
-          : `APIs sincronizadas (${report.provider}): +${telCount} métricas e ${kanCount} tarefas Kanban salvas no SQLite.`,
-        type: 'success',
+        title: report.cached ? 'Usando Cache SQLite' : 'Ingestão Concluída!',
+        message: syncMsg,
+        type: report.cached ? 'warning' : 'success',
         duration: 4000
       });
     } catch (err) {

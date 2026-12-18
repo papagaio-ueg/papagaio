@@ -39,6 +39,11 @@ async function gaioFetch(pathOrUrl, options = {}) {
         : `SESSION=${sessionCookie}`;
     }
 
+    const gaioKey = (options.gaioKey || '').trim();
+    if (gaioKey) {
+      headers['X-GAIO-KEY'] = gaioKey;
+    }
+
     const res = await fetch(url, {
       method: 'GET',
       signal: controller.signal,
@@ -76,6 +81,100 @@ async function gaioFetch(pathOrUrl, options = {}) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+function stripAccents(str) {
+  return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function mapGaioStatus(rawStatus, progress = 0) {
+  const s = stripAccents(rawStatus).toLowerCase().trim();
+  if (s.includes('conclu') || s.includes('finaliz') || s.includes('done') || s.includes('entreg')) {
+    return 'done';
+  }
+  if (
+    s.includes('progres') ||
+    s.includes('revis') ||
+    s.includes('andament') ||
+    s.includes('fazend') ||
+    s.includes('doing') ||
+    s.includes('analis') ||
+    s.includes('test')
+  ) {
+    return 'doing';
+  }
+  if (
+    s.includes('espera') ||
+    s.includes('fazer') ||
+    s.includes('pendent') ||
+    s.includes('backlog') ||
+    s.includes('todo') ||
+    s.includes('abert') ||
+    s.includes('nov')
+  ) {
+    return 'todo';
+  }
+  const prog = Number(progress) || 0;
+  if (prog >= 100) return 'done';
+  if (prog > 0) return 'doing';
+  return 'todo';
+}
+
+function mapGaioPriority(prioridade) {
+  if (typeof prioridade === 'string') {
+    const p = stripAccents(prioridade).toLowerCase().trim();
+    if (p === 'urgent' || p === 'urgente' || p === 'critica') return { priority: 'urgent', priorityNum: 1 };
+    if (p === 'high' || p === 'alta') return { priority: 'high', priorityNum: 2 };
+    if (p === 'low' || p === 'baixa') return { priority: 'low', priorityNum: 4 };
+    if (p === 'normal' || p === 'media') return { priority: 'normal', priorityNum: 3 };
+  }
+  const num = Number(prioridade);
+  if (!Number.isFinite(num)) return { priority: 'normal', priorityNum: 3 };
+  if (num <= 1) return { priority: 'urgent', priorityNum: num };
+  if (num === 2) return { priority: 'high', priorityNum: num };
+  if (num === 3) return { priority: 'normal', priorityNum: num };
+  return { priority: 'low', priorityNum: num };
+}
+
+function normalizeBridgeTask(item, nowIso, idx = 0, source = 'gaio-bridge') {
+  const rawId = item.id != null ? item.id : (item.external_id || `idx-${idx + 1}`);
+  const rawStatus = String(item.status || 'Em Espera').trim();
+  const progress = Math.max(0, Math.min(100, Math.round(Number(item.progresso ?? item.progress ?? 0))));
+  const status = mapGaioStatus(rawStatus, progress);
+  const projectName = String(item.projectName || item.project_name || item.tag || 'Projeto Gaio').trim() || 'Projeto Gaio';
+  const projectId = Number.isFinite(Number(item.projectId ?? item.project_id))
+    ? Number(item.projectId ?? item.project_id)
+    : null;
+  const { priority, priorityNum } = mapGaioPriority(item.prioridade ?? item.priority);
+
+  return {
+    external_id: String(item.external_id || `gaio-task-${rawId}`),
+    title: String(item.titulo || item.title || item.name || `Tarefa #${rawId}`).trim(),
+    status,
+    raw_status: rawStatus,
+    description: item.descricao != null ? String(item.descricao) : (item.description != null ? String(item.description) : ''),
+    progress,
+    priority_num: priorityNum,
+    valor: Number(item.valor) || 0,
+    custo: Number(item.custo) || 0,
+    complexity: item.complexidade != null && String(item.complexidade).trim() !== ''
+      ? String(item.complexidade).trim()
+      : (item.complexity || null),
+    estimated_time: item.tempoEstimado != null && String(item.tempoEstimado).trim() !== ''
+      ? String(item.tempoEstimado).trim()
+      : (item.estimated_time || null),
+    project_id: projectId,
+    project_name: projectName,
+    created_at_external: item.dataCriacao || item.created_at_external || null,
+    tag: projectName,
+    assignee: item.usuarioResponsavel ? String(item.usuarioResponsavel).trim() : (item.assignee || null),
+    due_date: item.due_date || item.dueDate || null,
+    completed_on_time: status === 'done' ? 1 : null,
+    priority,
+    week_label: item.week_label || 'Semana 4 (Atual)',
+    source,
+    updated_at: nowIso
+  };
 }
 
 const gaioApiAdapter = {
@@ -133,28 +232,38 @@ const gaioApiAdapter = {
     };
   },
 
-  async fetchKanbanTasks() {
+  async fetchBridgeTasks(options = {}) {
     const nowIso = new Date().toISOString();
-    // TODO: ajustar endpoint conforme documentação final da API do Gaio
-    const { data, latencyMs, url } = await gaioFetch('/kanban/tasks');
+    const targetUrl = options.url || env.GAIO_BRIDGE_URL;
+    const gaioKey = (options.gaioKey || env.GAIO_SSO_KEY || '').trim();
 
-    const rawList = Array.isArray(data) ? data : (data.tasks || data.items || []);
-    const tasks = rawList.map((item, idx) => ({
-      external_id: String(item.external_id || item.id || `gaio-${idx + 1}`),
-      title: String(item.title || item.name || 'Tarefa Gaio'),
-      status: ['todo', 'doing', 'done'].includes(item.status) ? item.status : 'todo',
-      tag: String(item.tag || item.discipline || 'Backend'),
-      assignee: item.assignee || null,
-      due_date: item.due_date || item.dueDate || null,
-      completed_on_time: item.completed_on_time ?? null,
-      priority: item.priority || 'normal',
-      week_label: item.week_label || 'Semana 4 (Atual)',
-      source: 'gaio-api',
-      updated_at: nowIso
-    }));
+    if (!gaioKey) {
+      throw new Error('GAIO_SSO_KEY não configurada para acessar o GAIO Bridge.');
+    }
+
+    const { data, latencyMs, url, status } = await gaioFetch(targetUrl, {
+      gaioKey
+    });
+
+    const rawList = Array.isArray(data)
+      ? data
+      : (data && Array.isArray(data.data) ? data.data : (data && (data.tasks || data.items)) || []);
+
+    const tasks = rawList
+      .filter((item) => item && typeof item === 'object')
+      .map((item, idx) => normalizeBridgeTask(item, nowIso, idx, 'gaio-bridge'));
+
+    const bridgeMeta = {
+      source: data?.source || 'GAIO',
+      connector: data?.connector || 'papagaio',
+      entity: data?.entity || 'TAREFAS',
+      count: Number(data?.count ?? tasks.length),
+      timestamp: data?.timestamp || nowIso
+    };
 
     return {
       tasks,
+      bridgeMeta,
       log: {
         provider: 'gaio',
         domain: 'kanban',
@@ -162,10 +271,15 @@ const gaioApiAdapter = {
         status: 'success',
         records_ingested: tasks.length,
         latency_ms: latencyMs,
-        details: `Recebidas ${tasks.length} tarefas do Kanban da API do Gaio`
+        details: `HTTP ${status} • ${bridgeMeta.entity}: ${tasks.length} tarefas recebidas do GAIO Bridge`
       }
     };
+  },
+
+  async fetchKanbanTasks(options = {}) {
+    return this.fetchBridgeTasks(options);
   }
 };
 
 module.exports = gaioApiAdapter;
+module.exports.normalizeBridgeTask = normalizeBridgeTask;

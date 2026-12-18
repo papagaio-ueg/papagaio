@@ -76,6 +76,20 @@ router.post('/gaio-users', (req, res) => {
   });
 });
 
+router.post('/gaio-tasks', (req, res) => {
+  const result = ingestionService.ingestManualGaioTasksJson(req.body);
+  if (!result.ok) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Payload JSON inválido. Envie o JSON do GAIO Bridge (com "data": [...]) ou array de tarefas contendo "titulo".'
+    });
+  }
+  return res.status(201).json({
+    ...result,
+    message: 'Tarefas do GAIO Bridge ingeridas e persistidas no banco SQLite.'
+  });
+});
+
 router.get('/logs', (req, res) => {
   const limit = Number(req.query.limit) || 20;
   const data = ingestionService.getIngestionLogs(limit);

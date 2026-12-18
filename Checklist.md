@@ -149,10 +149,10 @@ Status do Projeto: 🟢 **Concluído e Atualizado**
 ---
 
 ## 🔜 Próxima Fase (Integração Oficial com o Ecossistema Gaio)
-- [x] Proxy backend e persistência SQLite (`gaio_users` + `gaio_users_history`) para `https://gestorgaio.com.br/api/admin/daniel-tab/users` via `GET /api/gaio/users`, `POST /api/gaio/users/sync` e `POST /api/ingest/gaio-users`
+- [x] Proxy backend e persistência SQLite (`gaio_users` + `gaio_users_history`) para `https://gestorgaio.com.br/api/admin/daniel-tab/users` via `GET /api/gaio/users`, `GET|POST /api/gaio/users/sync` e `POST /api/ingest/gaio-users`
 - [x] Exibição da lista de todos os nomes (`"nome"`) dos usuários abaixo do gráfico de consumo de memória/CPU no `dashboard.html`
-- [ ] Configurar `GAIO_SESSION_COOKIE` / `GAIO_API_TOKEN` no `.env` (quando autenticando diretamente o backend no servidor Gaio) e expandir painel de histórico temporal de usuários
-- [ ] Configurar `DATA_PROVIDER=gaio`, `GAIO_API_URL` e `GAIO_API_TOKEN` no `.env`
-- [ ] Ajustar o mapeamento dos campos finais em `backend/adapters/gaioApiAdapter.js`
+- [x] Integração oficial com o **GAIO SSO Bridge** (`https://gestorgaio.com.br/api/sso/bridge/papagaio` com header `X-GAIO-KEY`) em `gaioApiAdapter.js`, `ingestionService.js`, `kanbanService.js` e `gaioRoutes.js`, com histórico em `gaio_tasks_history` e explorador de tarefas na aba **Fluxo Kanban**
+- [ ] Configurar `GAIO_SESSION_COOKIE` / `GAIO_API_TOKEN` no `.env` (quando autenticando diretamente o backend no endpoint admin de usuários) e expandir painel de histórico temporal
+- [ ] Conectar rotas oficiais de telemetria (CPU/RAM/Uptime) em `backend/adapters/gaioApiAdapter.js` quando disponibilizadas pelo Gaio
 - [ ] (Opcional) Migrar persistência de SQLite local para PostgreSQL de produção
 
