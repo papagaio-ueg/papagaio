@@ -13,12 +13,12 @@ O **PAPAGaio** é uma plataforma de inteligência analítica e dashboard educaci
   * **Biblioteca de Gráficos:** **Chart.js (CDN)** para renderização de gráficos responsivos, interativos e com animações fluidas (Rosca, Barras Horizontais, Linhas e Medidores).
 * **Back-end e Persistência:**
   * **Node.js (v26+) + Express:** Servidor unificado na porta `3000` que serve tanto as rotas REST (`/api/*`) quanto os arquivos estáticos do front-end.
-  * **SQLite Local (`node:sqlite` nativo):** Banco relacional leve em `data/papagaio.db` (com WAL e índices temporais) armazenando histórico de métricas por dia/semana/mês/ano, tarefas do Kanban, usuários, sessões e logs de auditoria de ingestão — com schema pronto para migração futura para PostgreSQL.
+  * **SQLite Local (`node:sqlite` nativo):** Banco relacional leve em `data/papagaio.db` (com WAL, índices temporais e migrações idempotentes via `ensureColumn`) armazenando histórico de métricas por dia/semana/mês/ano (`telemetry_samples`), aplicações (`applications`), tarefas do Kanban expandidas (`kanban_tasks` com `raw_status`, `progress`, `valor`, `custo`, `complexity`, `project_id`, `project_name`), snapshots históricos de tarefas (`gaio_tasks_history`), usuários e histórico do Gaio (`gaio_users`, `gaio_users_history`), usuários/sessões/verificação do app (`users`, `sessions`, `verification_codes`) e logs de auditoria de ingestão (`ingestion_logs`) — com schema pronto para migração futura para PostgreSQL.
   * **Segurança de Autenticação:** Senhas com hash `crypto.scrypt` + salt aleatório, tokens de sessão Bearer (expiração de 7 dias) e códigos de verificação de 6 dígitos armazenados no banco com expiração de 15 minutos.
   * **Arquitetura de Adapters (`backend/adapters/`):**
-    * **`publicApisAdapter.js` (Ativo via `DATA_PROVIDER=public`):** Consome APIs públicas reais da internet (**JSONPlaceholder**, **DummyJSON**, **Open-Meteo**) e métricas reais do sistema operacional (`os` / `process`) para validar todo o fluxo ponta a ponta.
-    * **`gaioApiAdapter.js` (Pronto para `DATA_PROVIDER=gaio`):** Contrato idêntico pronto para plugar as APIs oficiais do ecossistema Gaio via variáveis de ambiente (`GAIO_API_URL`, `GAIO_API_TOKEN`) sem alterar rotas, banco ou front-end.
-  * **Motor de Ingestão de Dados (`backend/services/ingestionService.js`):** Suporta sincronização sob demanda (`POST /api/ingest/sync`), agendamento automático periódico (`INGEST_INTERVAL_SECONDS`) e **ingestão direta de JSON via rota** (`POST /api/ingest/telemetry` e `POST /api/ingest/kanban`), registrando cada execução na tabela `ingestion_logs`.
+    * **`publicApisAdapter.js` (Ativo via `DATA_PROVIDER=public`):** Consome APIs públicas reais da internet (**JSONPlaceholder**, **DummyJSON**, **Open-Meteo**) e métricas reais do sistema operacional (`os` / `process`) para validar telemetria e fallback ponta a ponta.
+    * **`gaioApiAdapter.js` (Integração ativa com GAIO Bridge & Usuários + contrato de telemetria para `DATA_PROVIDER=gaio`):** Já integrado oficialmente ao **GAIO SSO Bridge** (`GAIO_BRIDGE_URL=https://gestorgaio.com.br/api/sso/bridge/papagaio` com header `X-GAIO-KEY` via `GAIO_SSO_KEY`) para ingestão e normalização das tarefas reais do Gaio, e ao endpoint de **Usuários Admin** (`GAIO_USERS_API_URL=https://gestorgaio.com.br/api/admin/daniel-tab/users` via `GAIO_SESSION_COOKIE` / `GAIO_API_TOKEN`). O contrato de telemetria (`GAIO_API_URL`) segue pronto para plugar as rotas oficiais de CPU/RAM/Uptime assim que disponibilizadas.
+  * **Motor de Ingestão de Dados (`backend/services/ingestionService.js`):** Suporta sincronização sob demanda (`POST /api/ingest/sync`), agendamento automático periódico (`INGEST_INTERVAL_SECONDS`) e **ingestão direta de JSON via rota** (`POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `POST /api/ingest/gaio-users` e `POST /api/ingest/gaio-tasks`), registrando cada execução na tabela `ingestion_logs`.
 * **Paleta de Cores Oficial (Dark Slate & Cores da Arara):**
   * **Emblema Oficial:** Círculo minimalista escuro com a arara geométrica estilizada em Azul Royal, Verde Esmeralda, Bico Laranja e face Branca.
   * **Superfícies Dark Slate:** `#0B1120` (Fundo principal da aplicação), `#162032` (Superfície dos cards e containers), `#101927` (Painéis internos e inputs).
@@ -68,22 +68,30 @@ O dashboard do PAPAGaio consolida os dados operacionais do Kanban e do Gaio:
      * *Concluídas* (Verde Esmeralda `#10B981`)
    * Métrica em destaque (Card numérico de alto impacto com borda e gradiente da Arara): **"Total de tarefas pendentes na semana"**.
 
-2. **Painel de Carga por Disciplina/Tag (Gráfico de Barras Horizontal):**
-   * Mapeamento do esforço por etiquetas coloridas do Gaio.
-   * Apresenta o número de tarefas por disciplina (ex.: *Matemática: 12 tarefas*, *História: 3 tarefas*, *Algoritmos: 9 tarefas*, etc.) com a paleta da Arara (Azul Royal, Verde Esmeralda, Laranja e Azul Claro).
+2. **Painel de Carga por Projeto / Disciplina (Gráfico de Barras Horizontal):**
+   * Mapeamento do esforço e volume de tarefas registradas por projeto/etiqueta do Gaio.
+   * Apresenta o top projetos por volume de tarefas (com fallback para disciplinas) utilizando a paleta da Arara (Azul Royal, Verde Esmeralda, Laranja e Azul Claro).
 
 3. **Painel de Prazos e Entregas (Saúde das Entregas):**
    * Indicador visual de velocímetro de saúde das entregas (% no prazo em Verde Esmeralda vs. % com atraso em Laranja).
    * Identificação dos gargalos e prazos da semana com cards contrastantes no tema Dark Slate (100% de legibilidade).
 
 4. **Painel de Histórico e Linha do Tempo de Produtividade:**
-   * Gráfico de evolução temporal de conclusão de tarefas em Verde Esmeralda e Azul Royal ao longo das semanas, alimentado dinamicamente pela rota `GET /api/kanban/summary`.
+   * Gráfico de evolução temporal de conclusão de tarefas em Verde Esmeralda e Azul Royal ao longo do período, alimentado dinamicamente pela rota `GET /api/kanban/summary`.
 
-5. **Painel de Telemetria, Usuários e Ingestão de Dados (Visão Telemetria & Infra):**
+5. **Explorador de Tarefas GAIO (SSO Bridge — Visão Fluxo Kanban):**
+   * Integrado via backend ao endpoint `https://gestorgaio.com.br/api/sso/bridge/papagaio` (header `X-GAIO-KEY`) com persistência em `kanban_tasks` e histórico de snapshots em `gaio_tasks_history`.
+   * Exibe resumo com **Progresso Médio**, **Valor Total**, **Projetos** e **Snapshots no Histórico**, distribuição por status bruto do Gaio e tabela pesquisável com filtros por **Projeto**, **Status** e **Título/Responsável**.
+
+6. **Painel de Telemetria, Usuários e Ingestão de Dados (Visão Telemetria & Infra):**
    * Filtro por aplicação (`Todas`, `Gaio Core API`, `PostgreSQL DB`, `Gaio Auth & SSO`, `Frontend Web`, `Worker Jobs`) e por período histórico (**Dia / 24h**, **Semana / 7d**, **Mês / 30d**, **Ano / 12m**).
    * Estatísticas dinâmicas de **Mínimo, Média e Máximo** para **CPU (%)**, **Memória RAM (GB e %)** e **Número de Usuários**, além de **Uptime**, **Requisições/s**, temperatura e mostradores em tempo real (polling via `GET /api/telemetry/realtime`).
-   * **Lista de Usuários da API Gaio (abaixo do gráfico de consumo de memória/CPU):** Consumo intermediado pelo backend (`GET /api/gaio/users`, `POST /api/gaio/users/sync`, `POST /api/ingest/gaio-users`) a partir de `https://gestorgaio.com.br/api/admin/daniel-tab/users`, persistindo os usuários (chave `"nome"`) na tabela `gaio_users` e snapshots em `gaio_users_history` no SQLite para futura implementação de histórico.
+   * **Lista de Usuários da API Gaio (abaixo do gráfico de consumo de memória/CPU):** Consumo intermediado pelo backend (`GET /api/gaio/users`, `POST /api/gaio/users/sync`, `POST /api/ingest/gaio-users`) a partir de `https://gestorgaio.com.br/api/admin/daniel-tab/users`, persistindo os usuários (chave `"nome"`) na tabela `gaio_users` e snapshots em `gaio_users_history` no SQLite, com painel colapsável para envio de Cookie/Token ou ingestão manual de JSON.
    * Botão de ingestão imediata (`POST /api/ingest/sync`) e tabela de auditoria em tempo real (`GET /api/ingest/logs`) exibindo endpoints consumidos, status, latência em ms e registros ingeridos.
+
+7. **Perfil Customizável e Rodapé Padrão:**
+   * Modal de perfil no header (`GET/PUT /api/profile`) com alteração de nome de exibição, upload de foto (PNG/JPG/WEBP até 2MB) e avatares preset.
+   * Rodapé discreto (`.app-footer`) presente no `index.html` e `dashboard.html` com versão do sistema e links de suporte.
 
 ---
 
@@ -91,8 +99,10 @@ O dashboard do PAPAGaio consolida os dados operacionais do Kanban e do Gaio:
 * **Saúde:** `GET /api/health`
 * **Autenticação & Perfil:** `POST /api/auth/register/start`, `POST /api/auth/register/resend`, `POST /api/auth/register/confirm`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/profile`, `PUT /api/profile`
 * **Telemetria Histórica e Tempo Real:** `GET /api/telemetry/applications`, `GET /api/telemetry/metrics?app=<id>&period=<dia|semana|mes|ano>`, `GET /api/telemetry/realtime?app=<id>`
-* **Usuários & Tarefas Gaio (via Backend):** `GET /api/gaio/users`, `GET|POST /api/gaio/users/sync`, `GET /api/gaio/users/history`, `GET /api/gaio/tasks`, `GET|POST /api/gaio/tasks/sync`, `GET /api/gaio/tasks/history`
-* **Kanban:** `GET /api/kanban/summary`, `GET /api/kanban/tasks`
+* **Usuários & Tarefas Gaio (via Backend):**
+  * `GET /api/gaio/users`, `GET|POST /api/gaio/users/sync`, `GET /api/gaio/users/history`
+  * `GET /api/gaio/tasks` (filtros: `status`, `rawStatus`, `project`/`tag`, `assignee`, `search`, `limit`), `GET|POST /api/gaio/tasks/sync`, `GET /api/gaio/tasks/history`
+* **Kanban:** `GET /api/kanban/summary`, `GET /api/kanban/tasks` (filtros: `status`, `rawStatus`, `project`/`tag`, `assignee`, `search`, `limit`)
 * **Ingestão de Dados & Adapters:** `POST /api/ingest/sync`, `POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `POST /api/ingest/gaio-users`, `POST /api/ingest/gaio-tasks`, `GET /api/ingest/logs`, `GET /api/ingest/adapters`
 
 ---
@@ -104,41 +114,42 @@ papagaio/
 │   ├── adapters/
 │   │   ├── index.js               # Seleção dinâmica entre PublicApisAdapter e GaioApiAdapter
 │   │   ├── publicApisAdapter.js   # Consumo de APIs públicas reais (JSONPlaceholder, DummyJSON, Open-Meteo + OS)
-│   │   └── gaioApiAdapter.js      # Esqueleto pronto para integração com as APIs oficiais do Gaio
+│   │   └── gaioApiAdapter.js      # Integração GAIO SSO Bridge (tarefas), Usuários Gaio e contrato de telemetria
 │   ├── config/
 │   │   └── env.js                 # Variáveis de ambiente (.env) e configurações globais
 │   ├── db/
-│   │   ├── database.js            # Conexão SQLite nativo (node:sqlite) e criação do schema
+│   │   ├── database.js            # Conexão SQLite nativo (node:sqlite), schema e migrações idempotentes
 │   │   └── seed.js                # Seed histórico (12 meses) e conta demo (aluno@ueg.br)
 │   ├── middleware/
 │   │   └── authMiddleware.js      # Validação de Bearer Token
 │   ├── routes/
 │   │   ├── authRoutes.js          # Rotas de autenticação e perfil
-│   │   ├── gaioRoutes.js          # Rotas dos usuários Gaio (daniel-tab/users + histórico)
+│   │   ├── gaioRoutes.js          # Rotas de usuários e tarefas do Gaio (SSO Bridge + históricos)
 │   │   ├── telemetryRoutes.js     # Rotas de telemetria histórica e tempo real
-│   │   ├── kanbanRoutes.js        # Rotas do resumo e tarefas do Kanban
+│   │   ├── kanbanRoutes.js        # Rotas do resumo e tarefas do Kanban com filtros avançados
 │   │   └── ingestionRoutes.js     # Rotas de sincronização externa, ingestão JSON direta e logs
 │   ├── services/
 │   │   ├── authService.js         # Regras de cadastro, scrypt, sessões e perfil
 │   │   ├── gaioUsersService.js    # Sincronização, persistência SQLite e histórico de usuários Gaio
-│   │   ├── ingestionService.js    # Pipeline de ingestão e auditoria
+│   │   ├── ingestionService.js    # Pipeline de ingestão (telemetria, Kanban, GAIO Bridge) e auditoria
 │   │   ├── telemetryService.js    # Agregações históricas (dia/semana/mês/ano) e min/média/máx
-│   │   └── kanbanService.js       # Cálculos de KPIs, funil, disciplinas, gargalos e linha do tempo
+│   │   └── kanbanService.js       # Cálculos de KPIs, funil, projetos, gargalos, linha do tempo e snapshots
 │   └── server.js                  # Servidor Express (API REST + Frontend estático + agendamento)
-├── assets/                        # Logotipos e Favicon PNG de alta resolução
+├── assets/                        # Logotipos e Favicon PNG/SVG de alta resolução
 ├── css/
 │   └── style.css                  # Folha de estilo unificada (Tema Dark Slate Arara + Drivy)
 ├── js/
 │   ├── api.js                     # Cliente HTTP centralizado para comunicação com /api/*
 │   ├── auth.js                    # Lógica de autenticação integrada ao backend (com fallback local)
-│   └── dashboard.js               # Dashboard analítico (Telemetria, Usuários, Logs e Kanban) via API
+│   └── dashboard.js               # Dashboard analítico (Telemetria, Usuários, Tarefas GAIO, Logs e Kanban)
 ├── dashboard.html                 # Visão analítica pós-login em tema Dark Slate
 ├── index.html                     # Ponto de entrada (Login, Registro e Verificação de E-mail)
-├── .env.example                   # Modelo de configuração de ambiente e DATA_PROVIDER
+├── .env.example                   # Modelo de configuração de ambiente, DATA_PROVIDER e credenciais Gaio
 ├── .gitignore                     # Ignora node_modules/, .env e data/*.db
 ├── package.json                   # Dependências Express/CORS/dotenv e scripts start/dev
 ├── context.md                     # Especificação e arquitetura completa do projeto
 ├── Checklist.md                   # Acompanhamento detalhado das etapas e entregas
+├── tasks_gaio_integracao.txt      # Backlog de tasks Kanban da integração para preenchimento no Gaio
 └── README.md                      # Apresentação geral e instruções de execução
 ```
 

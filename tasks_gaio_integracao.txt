@@ -1,0 +1,108 @@
+====================================================================
+TASKS KANBAN - GAIO (INTEGRAÇÃO PAPAGaio x GAIO)
+====================================================================
+
+--------------------------------------------------------------------
+[CONCLUÍDAS / PRONTAS PARA REVISÃO - 100%]
+--------------------------------------------------------------------
+
+TASK 1
+Título: Integração do Adapter com o GAIO SSO Bridge (X-GAIO-KEY)
+Coluna sugerida: Concluída (ou Em Progresso para revisão)
+Tag: DESENVOLVIMENTO
+Prioridade: Alta
+Progresso: 100%
+Responsável: Rodolfo
+Descrição:
+Implementação da autenticação via header X-GAIO-KEY e consumo do endpoint https://gestorgaio.com.br/api/sso/bridge/papagaio em backend/adapters/gaioApiAdapter.js, incluindo as variáveis GAIO_BRIDGE_URL e GAIO_SSO_KEY em backend/config/env.js e .env.example, além da normalização de status, prioridade, progresso, valor, custo, complexidade e projeto das tarefas.
+
+--------------------------------------------------------------------
+
+TASK 2
+Título: Persistência SQLite e histórico de snapshots das tarefas do Gaio
+Coluna sugerida: Concluída (ou Em Progresso para revisão)
+Tag: DESENVOLVIMENTO
+Prioridade: Alta
+Progresso: 100%
+Responsável: Rodolfo
+Descrição:
+Atualização do schema em backend/db/database.js com migrações idempotentes na tabela kanban_tasks (raw_status, description, progress, priority_num, valor, custo, complexity, estimated_time, project_id, project_name, created_at_external), novos índices por projeto/origem e criação da tabela gaio_tasks_history para armazenamento do histórico temporal.
+
+--------------------------------------------------------------------
+
+TASK 3
+Título: Rotas REST e motor de ingestão para tarefas do GAIO Bridge
+Coluna sugerida: Concluída (ou Em Progresso para revisão)
+Tag: DESENVOLVIMENTO
+Prioridade: Alta
+Progresso: 100%
+Responsável: Rodolfo
+Descrição:
+Criação dos endpoints GET /api/gaio/tasks, GET/POST /api/gaio/tasks/sync, GET /api/gaio/tasks/history em backend/routes/gaioRoutes.js e ingestão direta via JSON (POST /api/ingest/gaio-tasks) em backend/routes/ingestionRoutes.js, além da expansão dos filtros em backend/routes/kanbanRoutes.js e lógica de consolidação em backend/services/ingestionService.js e backend/services/kanbanService.js.
+
+--------------------------------------------------------------------
+
+TASK 4
+Título: Explorador de Tarefas GAIO (SSO Bridge) na aba Fluxo Kanban
+Coluna sugerida: Concluída (ou Em Progresso para revisão)
+Tag: DESENVOLVIMENTO
+Prioridade: Média
+Progresso: 100%
+Responsável: Rodolfo
+Descrição:
+Construção do painel de exploração de tarefas do GAIO Bridge no dashboard.html com filtros por projeto, status e busca por título/responsável, pills de resumo (progresso médio, valor total, projetos e snapshots), novos métodos no cliente HTTP js/api.js e atualização dos gráficos por projeto em js/dashboard.js e css/style.css.
+
+--------------------------------------------------------------------
+
+TASK 5
+Título: Proxy backend e persistência SQLite para Usuários da API Gaio
+Coluna sugerida: Concluída (ou Em Progresso para revisão)
+Tag: DESENVOLVIMENTO
+Prioridade: Alta
+Progresso: 100%
+Responsável: Rodolfo
+Descrição:
+Implementação do serviço backend/services/gaioUsersService.js e rotas GET /api/gaio/users, GET/POST /api/gaio/users/sync, GET /api/gaio/users/history e POST /api/ingest/gaio-users para consumir https://gestorgaio.com.br/api/admin/daniel-tab/users, persistindo registros e snapshots em gaio_users e gaio_users_history com sincronização inicial em backend/server.js.
+
+--------------------------------------------------------------------
+
+TASK 6
+Título: Painel de Lista de Usuários (API Gaio) no Dashboard
+Coluna sugerida: Concluída (ou Em Progresso para revisão)
+Tag: DESENVOLVIMENTO
+Prioridade: Média
+Progresso: 100%
+Responsável: Rodolfo
+Descrição:
+Criação da seção "Lista de Usuários (API Gaio)" abaixo do gráfico de CPU/RAM em dashboard.html e js/dashboard.js, exibindo todos os nomes, busca em tempo real, resumo de perfis (Professores, Gestores Globais, Aba Daniel e Snapshots) e painel colapsável para envio de Cookie/Token ou ingestão manual de JSON.
+
+
+--------------------------------------------------------------------
+[PENDENTES / PRÓXIMOS PASSOS - 0%]
+--------------------------------------------------------------------
+
+TASK 7
+Título: Painel de histórico temporal de Usuários e Tarefas do Gaio
+Coluna sugerida: Pendente
+Tag: DESENVOLVIMENTO
+Prioridade: Média
+Progresso: 0%
+Responsável: Rodolfo
+Descrição:
+Configurar autenticação definitiva (GAIO_SESSION_COOKIE / GAIO_API_TOKEN) no .env de produção e exibir gráficos de evolução temporal consumindo os snapshots já salvos em /api/gaio/users/history e /api/gaio/tasks/history.
+
+--------------------------------------------------------------------
+
+TASK 8
+Título: Conectar rotas oficiais de Telemetria (CPU/RAM/Uptime) do Gaio
+Coluna sugerida: Pendente
+Tag: DESENVOLVIMENTO
+Prioridade: Média
+Progresso: 0%
+Responsável: Rodolfo
+Descrição:
+Implementar a coleta real de métricas de infraestrutura (CPU, memória, uptime e requisições) em backend/adapters/gaioApiAdapter.js assim que os endpoints oficiais de telemetria do Gaio forem disponibilizados, ativando DATA_PROVIDER=gaio.
+
+--------------------------------------------------------------------
+OBSERVAÇÃO:
+- A task #2076 ("Implementar consumo de dados das aplicações do ecossistema") pode ter seu progresso atualizado ou ser vinculada como épico/pai das tasks 1 a 6 acima.

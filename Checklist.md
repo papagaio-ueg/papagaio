@@ -63,6 +63,7 @@ Status do Projeto: 🟢 **Concluído e Atualizado**
 - [x] **Painel de Tendência Temporal / Histórico:**
   - [x] Gráfico de linha mostrando ritmo de conclusão de tarefas em Verde Esmeralda e Azul Royal
 - [x] Botão de Logout com retorno suave ao `index.html`
+- [x] Rodapé padrão discreto (`.app-footer`) com versão do sistema e links de suporte em `index.html` e `dashboard.html`
 
 ---
 
@@ -151,7 +152,8 @@ Status do Projeto: 🟢 **Concluído e Atualizado**
 ## 🔜 Próxima Fase (Integração Oficial com o Ecossistema Gaio)
 - [x] Proxy backend e persistência SQLite (`gaio_users` + `gaio_users_history`) para `https://gestorgaio.com.br/api/admin/daniel-tab/users` via `GET /api/gaio/users`, `GET|POST /api/gaio/users/sync` e `POST /api/ingest/gaio-users`
 - [x] Exibição da lista de todos os nomes (`"nome"`) dos usuários abaixo do gráfico de consumo de memória/CPU no `dashboard.html`
-- [x] Integração oficial com o **GAIO SSO Bridge** (`https://gestorgaio.com.br/api/sso/bridge/papagaio` com header `X-GAIO-KEY`) em `gaioApiAdapter.js`, `ingestionService.js`, `kanbanService.js` e `gaioRoutes.js`, com histórico em `gaio_tasks_history` e explorador de tarefas na aba **Fluxo Kanban**
+- [x] Integração oficial com o **GAIO SSO Bridge** (`https://gestorgaio.com.br/api/sso/bridge/papagaio` com header `X-GAIO-KEY`) em `gaioApiAdapter.js`, `ingestionService.js`, `kanbanService.js` e `gaioRoutes.js`, com migrações idempotentes em `kanban_tasks`, histórico em `gaio_tasks_history`, ingestão manual `POST /api/ingest/gaio-tasks` e explorador de tarefas com filtros por projeto/status/busca na aba **Fluxo Kanban**
+- [x] Documentação consolidada (`context.md`, `README.md`, `Checklist.md`) e backlog de tasks Kanban da integração exportado em `tasks_gaio_integracao.txt`
 - [ ] Configurar `GAIO_SESSION_COOKIE` / `GAIO_API_TOKEN` no `.env` (quando autenticando diretamente o backend no endpoint admin de usuários) e expandir painel de histórico temporal
 - [ ] Conectar rotas oficiais de telemetria (CPU/RAM/Uptime) em `backend/adapters/gaioApiAdapter.js` quando disponibilizadas pelo Gaio
 - [ ] (Opcional) Migrar persistência de SQLite local para PostgreSQL de produção
