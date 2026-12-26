@@ -149,11 +149,23 @@ Status do Projeto: 🟢 **Concluído e Atualizado**
 
 ---
 
-## 🔜 Próxima Fase (Integração Oficial com o Ecossistema Gaio)
+## 🏛️ Fase 9: Integração com o EMA (`emma.gestorgaio.com.br`)
+- [x] Variáveis de ambiente seguras exclusivamente no servidor (`EMA_API_URL`, `EMA_API_TOKEN` / alias `PAPAGAIO_TOKEN`, `EMA_TIMEOUT_MS`) em `backend/config/env.js` e `.env.example`
+- [x] Tabelas SQLite idempotentes (`ema_summary_history`, `ema_aprovadas`, `ema_encerradas`) em `backend/db/database.js`
+- [x] Adapter `backend/adapters/emaApiAdapter.js` para as 3 portas GET (`/resumo`, `/aprovadas`, `/encerradas`) com `Authorization: Bearer`, paginação automática (`size=500`) e tratamento de `400`, `401`, `429` (`Retry-After`) e `503`
+- [x] Serviço analítico `backend/services/emaService.js` com snapshots históricos de evolução, série mensal, tempo até aprovação (`TI` vs `TCC`), taxa de aprovação, distribuição das notas das recusadas (`< 4,0`) e ingestão manual JSON
+- [x] Rotas REST `backend/routes/emaRoutes.js` (`/api/ema/dashboard`, `/resumo`, `/history`, `/aprovadas`, `/encerradas`, `/sync`), `POST /api/ingest/ema`, indicadores no `/api/health` e coleta periódica agendada em `backend/server.js`
+- [x] Nova aba **EMA (Demandas)** no Dashboard (`dashboard.html`, `js/api.js`, `js/dashboard.js`, `css/style.css`) com 6 cards de situação, 4 gráficos Chart.js e tabelas filtráveis de aprovadas e encerradas
+- [x] Testes automatizados ponta a ponta validando paginação, `400`/`401`/`429`/`503`, persistência SQLite, métricas e rotas REST
+
+---
+
+## 🔜 Próxima Fase (Integração Oficial com o Ecossistema Gaio & EMA em Produção)
 - [x] Proxy backend e persistência SQLite (`gaio_users` + `gaio_users_history`) para `https://gestorgaio.com.br/api/admin/daniel-tab/users` via `GET /api/gaio/users`, `GET|POST /api/gaio/users/sync` e `POST /api/ingest/gaio-users`
 - [x] Exibição da lista de todos os nomes (`"nome"`) dos usuários abaixo do gráfico de consumo de memória/CPU no `dashboard.html`
 - [x] Integração oficial com o **GAIO SSO Bridge** (`https://gestorgaio.com.br/api/sso/bridge/papagaio` com header `X-GAIO-KEY`) em `gaioApiAdapter.js`, `ingestionService.js`, `kanbanService.js` e `gaioRoutes.js`, com migrações idempotentes em `kanban_tasks`, histórico em `gaio_tasks_history`, ingestão manual `POST /api/ingest/gaio-tasks` e explorador de tarefas com filtros por projeto/status/busca na aba **Fluxo Kanban**
 - [x] Documentação consolidada (`context.md`, `README.md`, `Checklist.md`) e backlog de tasks Kanban da integração exportado em `tasks_gaio_integracao.txt`
+- [ ] Configurar `EMA_API_TOKEN` (ou `PAPAGAIO_TOKEN`) no `.env` do servidor assim que a equipe do EMA publicar a versão em produção e emitir o token
 - [ ] Configurar `GAIO_SESSION_COOKIE` / `GAIO_API_TOKEN` no `.env` (quando autenticando diretamente o backend no endpoint admin de usuários) e expandir painel de histórico temporal
 - [ ] Conectar rotas oficiais de telemetria (CPU/RAM/Uptime) em `backend/adapters/gaioApiAdapter.js` quando disponibilizadas pelo Gaio
 - [ ] (Opcional) Migrar persistência de SQLite local para PostgreSQL de produção

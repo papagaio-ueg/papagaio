@@ -218,6 +218,40 @@
         method: 'POST',
         body: payload
       });
+    },
+
+    // Integração EMA (https://emma.gestorgaio.com.br via Backend)
+    getEmaDashboard(options = {}) {
+      const params = {};
+      if (options.refresh) params.refresh = '1';
+      if (options.historyLimit) params.historyLimit = String(options.historyLimit);
+      const qs = new URLSearchParams(params).toString();
+      return request(`/ema/dashboard${qs ? `?${qs}` : ''}`);
+    },
+
+    syncEma() {
+      return request('/ema/sync', { method: 'POST' });
+    },
+
+    getEmaAprovadas(filters = {}) {
+      const qs = new URLSearchParams(filters).toString();
+      return request(`/ema/aprovadas${qs ? `?${qs}` : ''}`);
+    },
+
+    getEmaEncerradas(filters = {}) {
+      const qs = new URLSearchParams(filters).toString();
+      return request(`/ema/encerradas${qs ? `?${qs}` : ''}`);
+    },
+
+    getEmaHistory(limit = 60) {
+      return request(`/ema/history?limit=${limit}`);
+    },
+
+    ingestEmaJson(payload) {
+      return request('/ingest/ema', {
+        method: 'POST',
+        body: payload
+      });
     }
   };
 })(window);

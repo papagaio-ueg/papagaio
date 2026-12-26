@@ -854,48 +854,48 @@
   }
 
   // ==========================================================================
-  // ALTERNADOR DE VISÕES (TELEMETRIA VS KANBAN)
+  // ALTERNADOR DE VISÕES (TELEMETRIA VS KANBAN VS EMA)
   // ==========================================================================
   const btnTabTelemetry = document.getElementById('btnTabTelemetry');
   const btnTabKanban = document.getElementById('btnTabKanban');
+  const btnTabEma = document.getElementById('btnTabEma');
   const viewTelemetry = document.getElementById('viewTelemetry');
   const viewKanban = document.getElementById('viewKanban');
+  const viewEma = document.getElementById('viewEma');
 
   function switchDashboardView(targetView) {
-    if (targetView === 'kanban') {
-      if (btnTabKanban) {
-        btnTabKanban.classList.add('active');
-        btnTabKanban.setAttribute('aria-selected', 'true');
-      }
-      if (btnTabTelemetry) {
-        btnTabTelemetry.classList.remove('active');
-        btnTabTelemetry.setAttribute('aria-selected', 'false');
-      }
-      if (viewKanban) viewKanban.classList.add('active');
-      if (viewTelemetry) viewTelemetry.classList.remove('active');
-      localStorage.setItem('papagaio_active_view', 'kanban');
-      loadKanbanData();
-    } else {
-      if (btnTabTelemetry) {
-        btnTabTelemetry.classList.add('active');
-        btnTabTelemetry.setAttribute('aria-selected', 'true');
-      }
-      if (btnTabKanban) {
-        btnTabKanban.classList.remove('active');
-        btnTabKanban.setAttribute('aria-selected', 'false');
-      }
-      if (viewTelemetry) viewTelemetry.classList.add('active');
-      if (viewKanban) viewKanban.classList.remove('active');
-      localStorage.setItem('papagaio_active_view', 'telemetry');
+    const normalized = targetView === 'kanban' || targetView === 'ema' ? targetView : 'telemetry';
+    const tabs = [
+      { key: 'telemetry', btn: btnTabTelemetry, panel: viewTelemetry },
+      { key: 'kanban', btn: btnTabKanban, panel: viewKanban },
+      { key: 'ema', btn: btnTabEma, panel: viewEma }
+    ];
 
-      if (window.telemetryChartInstance) {
-        setTimeout(() => window.telemetryChartInstance.resize(), 60);
+    tabs.forEach(({ key, btn, panel }) => {
+      const isActive = key === normalized;
+      if (btn) {
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', String(isActive));
       }
+      if (panel) {
+        panel.classList.toggle('active', isActive);
+      }
+    });
+
+    localStorage.setItem('papagaio_active_view', normalized);
+
+    if (normalized === 'kanban') {
+      loadKanbanData();
+    } else if (normalized === 'ema') {
+      loadEmaDashboard();
+    } else if (window.telemetryChartInstance) {
+      setTimeout(() => window.telemetryChartInstance.resize(), 60);
     }
   }
 
   if (btnTabTelemetry) btnTabTelemetry.addEventListener('click', () => switchDashboardView('telemetry'));
   if (btnTabKanban) btnTabKanban.addEventListener('click', () => switchDashboardView('kanban'));
+  if (btnTabEma) btnTabEma.addEventListener('click', () => switchDashboardView('ema'));
 
   // ==========================================================================
   // MÓDULO DE TELEMETRIA & INGESTÃO DE DADOS (BACKEND SQLITE + APIS PÚBLICAS)
@@ -1775,6 +1775,555 @@
   }
 
   // ==========================================================================
+  // MÓDULO EMA (PORTAS DO PAPAGAIO NO EMA — VIA BACKEND /api/ema/*)
+  // ==========================================================================
+  const emaSyncStatusBadge = document.getElementById('emaSyncStatusBadge');
+  const emaGeneratedAtBadge = document.getElementById('emaGeneratedAtBadge');
+  const btnSyncEma = document.getElementById('btnSyncEma');
+  const emaStatusBanner = document.getElementById('emaStatusBanner');
+
+  const emaKpiAguardando = document.getElementById('emaKpiAguardando');
+  const emaKpiEmAnalise = document.getElementById('emaKpiEmAnalise');
+  const emaKpiEmDiligencia = document.getElementById('emaKpiEmDiligencia');
+  const emaKpiAprovadas = document.getElementById('emaKpiAprovadas');
+  const emaKpiRecusadas = document.getElementById('emaKpiRecusadas');
+  const emaKpiApagadas = document.getElementById('emaKpiApagadas');
+
+  const emaStatTotalDemandas = document.getElementById('emaStatTotalDemandas');
+  const emaStatTaxaAprovacao = document.getElementById('emaStatTaxaAprovacao');
+  const emaStatAvgLeadTime = document.getElementById('emaStatAvgLeadTime');
+  const emaStatLeadByNat = document.getElementById('emaStatLeadByNat');
+  const emaStatAvgGrade = document.getElementById('emaStatAvgGrade');
+  const emaStatHistoryCount = document.getElementById('emaStatHistoryCount');
+  const emaNatAprovTI = document.getElementById('emaNatAprovTI');
+  const emaNatAprovTCC = document.getElementById('emaNatAprovTCC');
+  const emaNatReprovSplit = document.getElementById('emaNatReprovSplit');
+
+  const emaAprovadasCountBadge = document.getElementById('emaAprovadasCountBadge');
+  const emaAprovadasNaturezaFilter = document.getElementById('emaAprovadasNaturezaFilter');
+  const emaAprovadasSearchInput = document.getElementById('emaAprovadasSearchInput');
+  const emaAprovadasTableBody = document.getElementById('emaAprovadasTableBody');
+
+  const emaEncerradasCountBadge = document.getElementById('emaEncerradasCountBadge');
+  const emaEncerradasTipoFilter = document.getElementById('emaEncerradasTipoFilter');
+  const emaEncerradasNaturezaFilter = document.getElementById('emaEncerradasNaturezaFilter');
+  const emaEncerradasTableBody = document.getElementById('emaEncerradasTableBody');
+
+  let emaStatusDonutChart = null;
+  let emaEvolutionLineChart = null;
+  let emaMonthlyBarChart = null;
+  let emaGradesBarChart = null;
+
+  function formatUtcToLocal(iso) {
+    if (!iso) return '--';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+
+  function formatDurationHours(hours) {
+    if (hours === null || hours === undefined || !Number.isFinite(Number(hours))) return '--';
+    const h = Number(hours);
+    if (h < 24) return `${h.toFixed(1).replace('.', ',')} h`;
+    const days = h / 24;
+    return `${days.toFixed(1).replace('.', ',')} d (${Math.round(h)} h)`;
+  }
+
+  function renderNaturezaPill(nat) {
+    if (nat === 'TI') return '<span class="ema-natureza-badge nat-ti">TI</span>';
+    if (nat === 'TCC') return '<span class="ema-natureza-badge nat-tcc">TCC</span>';
+    return '<span class="ema-natureza-badge nat-none">Não informada</span>';
+  }
+
+  function renderEmaCharts(payload) {
+    const resumo = payload.resumo || {};
+    const history = Array.isArray(payload.history) ? payload.history : [];
+    const analytics = payload.analytics || {};
+
+    // 1. Doughnut das 6 situações
+    const donutCanvas = document.getElementById('emaStatusDonutChart');
+    if (donutCanvas) {
+      const statusLabels = ['Aguardando Análise', 'Em Análise', 'Em Diligência', 'Aprovadas', 'Recusadas', 'Apagadas'];
+      const statusValues = [
+        resumo.aguardandoAnalise || 0,
+        resumo.emAnalise || 0,
+        resumo.emDiligencia || 0,
+        resumo.aprovadas || 0,
+        resumo.recusadas || 0,
+        resumo.apagadas || 0
+      ];
+      const statusColors = ['#60A5FA', '#A855F7', '#F59E0B', '#10B981', '#EF4444', '#64748B'];
+
+      if (emaStatusDonutChart) {
+        emaStatusDonutChart.data.datasets[0].data = statusValues;
+        emaStatusDonutChart.update();
+      } else {
+        emaStatusDonutChart = new Chart(donutCanvas, {
+          type: 'doughnut',
+          data: {
+            labels: statusLabels,
+            datasets: [{
+              data: statusValues,
+              backgroundColor: statusColors,
+              borderColor: '#162032',
+              borderWidth: 2,
+              hoverOffset: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { color: '#CBD5E1', boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // 2. Evolução Histórica (Em Análise, Em Diligência, Aguardando)
+    const evoCanvas = document.getElementById('emaEvolutionLineChart');
+    if (evoCanvas) {
+      const evoLabels = history.map(h => {
+        const d = new Date(h.geradoEm || h.recordedAt);
+        return Number.isNaN(d.getTime())
+          ? ''
+          : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      });
+      const evoQueue = history.map(h => h.aguardandoAnalise || 0);
+      const evoAnalise = history.map(h => h.emAnalise || 0);
+      const evoDilig = history.map(h => h.emDiligencia || 0);
+
+      if (emaEvolutionLineChart) {
+        emaEvolutionLineChart.data.labels = evoLabels;
+        emaEvolutionLineChart.data.datasets[0].data = evoQueue;
+        emaEvolutionLineChart.data.datasets[1].data = evoAnalise;
+        emaEvolutionLineChart.data.datasets[2].data = evoDilig;
+        emaEvolutionLineChart.update();
+      } else {
+        emaEvolutionLineChart = new Chart(evoCanvas, {
+          type: 'line',
+          data: {
+            labels: evoLabels,
+            datasets: [
+              {
+                label: 'Aguardando Análise',
+                data: evoQueue,
+                borderColor: '#60A5FA',
+                backgroundColor: 'rgba(96, 165, 250, 0.14)',
+                borderWidth: 2.5,
+                tension: 0.3,
+                fill: true,
+                pointRadius: 3
+              },
+              {
+                label: 'Em Análise',
+                data: evoAnalise,
+                borderColor: '#A855F7',
+                backgroundColor: 'rgba(168, 85, 247, 0.14)',
+                borderWidth: 2.5,
+                tension: 0.3,
+                fill: true,
+                pointRadius: 3
+              },
+              {
+                label: 'Em Diligência',
+                data: evoDilig,
+                borderColor: '#F59E0B',
+                backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                borderWidth: 2.5,
+                tension: 0.3,
+                fill: true,
+                pointRadius: 3
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { color: '#CBD5E1', boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
+              }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: { color: '#94A3B8', precision: 0 },
+                grid: { color: 'rgba(255,255,255,0.06)' }
+              },
+              x: {
+                ticks: { color: '#CBD5E1', maxTicksLimit: 8 },
+                grid: { color: 'rgba(255,255,255,0.04)' }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // 3. Série Mensal (Aprovadas, Reprovadas e Canceladas por mês)
+    const monthlyCanvas = document.getElementById('emaMonthlyBarChart');
+    if (monthlyCanvas) {
+      const monthly = analytics.monthly || { labels: [], aprovadas: [], reprovadas: [], canceladas: [] };
+      if (emaMonthlyBarChart) {
+        emaMonthlyBarChart.data.labels = monthly.labels;
+        emaMonthlyBarChart.data.datasets[0].data = monthly.aprovadas;
+        emaMonthlyBarChart.data.datasets[1].data = monthly.reprovadas;
+        emaMonthlyBarChart.data.datasets[2].data = monthly.canceladas;
+        emaMonthlyBarChart.update();
+      } else {
+        emaMonthlyBarChart = new Chart(monthlyCanvas, {
+          type: 'bar',
+          data: {
+            labels: monthly.labels,
+            datasets: [
+              { label: 'Aprovadas', data: monthly.aprovadas, backgroundColor: '#10B981', borderRadius: 4 },
+              { label: 'Reprovadas', data: monthly.reprovadas, backgroundColor: '#EF4444', borderRadius: 4 },
+              { label: 'Canceladas', data: monthly.canceladas, backgroundColor: '#64748B', borderRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { color: '#CBD5E1', boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
+              }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: { color: '#94A3B8', precision: 0 },
+                grid: { color: 'rgba(255,255,255,0.06)' }
+              },
+              x: {
+                ticks: { color: '#CBD5E1' },
+                grid: { display: false }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // 4. Distribuição de Notas das Recusadas (< 4,0)
+    const gradesCanvas = document.getElementById('emaGradesBarChart');
+    if (gradesCanvas) {
+      const buckets = (analytics.rejectedGrades && analytics.rejectedGrades.buckets) || [];
+      const labels = buckets.map(b => b.label);
+      const counts = buckets.map(b => b.count);
+
+      if (emaGradesBarChart) {
+        emaGradesBarChart.data.labels = labels;
+        emaGradesBarChart.data.datasets[0].data = counts;
+        emaGradesBarChart.update();
+      } else {
+        emaGradesBarChart = new Chart(gradesCanvas, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Demandas recusadas',
+              data: counts,
+              backgroundColor: ['#DC2626', '#EF4444', '#F97316', '#F59E0B'],
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: { color: '#94A3B8', precision: 0 },
+                grid: { color: 'rgba(255,255,255,0.06)' }
+              },
+              x: {
+                ticks: { color: '#CBD5E1', font: { weight: '600' } },
+                grid: { display: false }
+              }
+            }
+          }
+        });
+      }
+    }
+  }
+
+  function applyEmaDashboardPayload(payload) {
+    if (!payload) return;
+
+    const resumo = payload.resumo || {};
+    const analytics = payload.analytics || {};
+    const counts = payload.counts || {};
+    const sync = payload.sync || {};
+
+    if (emaKpiAguardando) emaKpiAguardando.textContent = Number(resumo.aguardandoAnalise || 0).toLocaleString('pt-BR');
+    if (emaKpiEmAnalise) emaKpiEmAnalise.textContent = Number(resumo.emAnalise || 0).toLocaleString('pt-BR');
+    if (emaKpiEmDiligencia) emaKpiEmDiligencia.textContent = Number(resumo.emDiligencia || 0).toLocaleString('pt-BR');
+    if (emaKpiAprovadas) emaKpiAprovadas.textContent = Number(resumo.aprovadas || 0).toLocaleString('pt-BR');
+    if (emaKpiRecusadas) emaKpiRecusadas.textContent = Number(resumo.recusadas || 0).toLocaleString('pt-BR');
+    if (emaKpiApagadas) emaKpiApagadas.textContent = Number(resumo.apagadas || 0).toLocaleString('pt-BR');
+
+    if (emaGeneratedAtBadge) {
+      emaGeneratedAtBadge.textContent = resumo.geradoEm
+        ? `Leitura EMA: ${formatUtcToLocal(resumo.geradoEm)}`
+        : 'Aguardando 1ª leitura';
+    }
+
+    if (emaStatTotalDemandas) emaStatTotalDemandas.textContent = Number(analytics.totalDemandas || 0).toLocaleString('pt-BR');
+    if (emaStatTaxaAprovacao) {
+      emaStatTaxaAprovacao.textContent = analytics.taxaAprovacaoPct !== null && analytics.taxaAprovacaoPct !== undefined
+        ? `${String(analytics.taxaAprovacaoPct).replace('.', ',')}%`
+        : '--';
+    }
+
+    const lead = analytics.approvalLeadTime || {};
+    if (emaStatAvgLeadTime) {
+      emaStatAvgLeadTime.textContent = lead.avgHours !== null && lead.avgHours !== undefined
+        ? formatDurationHours(lead.avgHours)
+        : '--';
+    }
+    if (emaStatLeadByNat) {
+      const tiMed = lead.byNatureza?.TI?.medianHours;
+      const tccMed = lead.byNatureza?.TCC?.medianHours;
+      emaStatLeadByNat.textContent = `${tiMed != null ? formatDurationHours(tiMed) : '--'} / ${tccMed != null ? formatDurationHours(tccMed) : '--'}`;
+    }
+
+    const grades = analytics.rejectedGrades || {};
+    if (emaStatAvgGrade) {
+      emaStatAvgGrade.textContent = grades.avg !== null && grades.avg !== undefined
+        ? `${Number(grades.avg).toFixed(2).replace('.', ',')} (${grades.count} nota${grades.count === 1 ? '' : 's'})`
+        : '--';
+    }
+    if (emaStatHistoryCount) emaStatHistoryCount.textContent = Number(counts.historySnapshots || 0).toLocaleString('pt-BR');
+
+    const byNat = analytics.byNatureza || {};
+    if (emaNatAprovTI) emaNatAprovTI.textContent = Number(byNat.aprovadas?.TI || 0).toLocaleString('pt-BR');
+    if (emaNatAprovTCC) emaNatAprovTCC.textContent = Number(byNat.aprovadas?.TCC || 0).toLocaleString('pt-BR');
+    if (emaNatReprovSplit) {
+      emaNatReprovSplit.textContent = `${Number(byNat.reprovadas?.TI || 0)} / ${Number(byNat.reprovadas?.TCC || 0)}`;
+    }
+
+    if (emaSyncStatusBadge) {
+      emaSyncStatusBadge.className = 'ingestion-status-pill';
+      if (sync.status === 'success') {
+        emaSyncStatusBadge.classList.add('status-success');
+        emaSyncStatusBadge.textContent = 'Sincronizado (EMA)';
+      } else if (sync.status === 'manual_ingest') {
+        emaSyncStatusBadge.classList.add('status-success');
+        emaSyncStatusBadge.textContent = 'JSON Persistido';
+      } else if (!payload.tokenConfigured || sync.status === 'unconfigured') {
+        emaSyncStatusBadge.classList.add('status-fallback');
+        emaSyncStatusBadge.textContent = 'Token Pendente (.env)';
+      } else if (sync.status === 'auth_error') {
+        emaSyncStatusBadge.classList.add('status-error');
+        emaSyncStatusBadge.textContent = 'Token Inválido (401)';
+      } else if (sync.status === 'rate_limited') {
+        emaSyncStatusBadge.classList.add('status-fallback');
+        emaSyncStatusBadge.textContent = 'Limite API (429)';
+      } else if (sync.status === 'service_unavailable') {
+        emaSyncStatusBadge.classList.add('status-fallback');
+        emaSyncStatusBadge.textContent = 'EMA Indisponível (503)';
+      } else if (sync.status === 'error') {
+        emaSyncStatusBadge.classList.add('status-error');
+        emaSyncStatusBadge.textContent = 'Erro de Conexão';
+      } else {
+        emaSyncStatusBadge.classList.add('status-fallback');
+        emaSyncStatusBadge.textContent = payload.hasData ? 'Cache SQLite' : 'Pronto para Sincronizar';
+      }
+    }
+
+    if (emaStatusBanner) {
+      if (!payload.tokenConfigured && sync.status !== 'manual_ingest') {
+        emaStatusBanner.classList.remove('hidden');
+        emaStatusBanner.innerHTML = `
+          <strong>Configuração do Token do EMA (somente no servidor):</strong>
+          Defina <code>EMA_API_TOKEN</code> (ou <code>PAPAGAIO_TOKEN</code>) no arquivo <code>.env</code> do backend e reinicie o servidor para ler <code>${escapeHtml(payload.sourceUrl)}</code>.
+          Por segurança, o token do EMA nunca é enviado ou armazenado no navegador.
+        `;
+      } else if (sync.error && ['auth_error', 'rate_limited', 'service_unavailable', 'error'].includes(sync.status)) {
+        emaStatusBanner.classList.remove('hidden');
+        emaStatusBanner.innerHTML = `
+          <strong>Aviso na integração com o EMA${sync.httpStatus ? ` (HTTP ${escapeHtml(sync.httpStatus)})` : ''}:</strong>
+          ${escapeHtml(sync.error)}
+          ${payload.hasData ? ' Exibindo último snapshot salvo no SQLite.' : ''}
+        `;
+      } else {
+        emaStatusBanner.classList.add('hidden');
+        emaStatusBanner.textContent = '';
+      }
+    }
+
+    renderEmaCharts(payload);
+  }
+
+  function renderEmaAprovadasTable(items) {
+    if (!emaAprovadasTableBody) return;
+    if (emaAprovadasCountBadge) {
+      emaAprovadasCountBadge.textContent = `${items.length} aprovada${items.length === 1 ? '' : 's'}`;
+    }
+
+    if (!items.length) {
+      emaAprovadasTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">Nenhuma demanda aprovada encontrada para os filtros atuais.</td></tr>';
+      return;
+    }
+
+    emaAprovadasTableBody.innerHTML = items.map(item => `
+      <tr>
+        <td style="font-weight: 700; color: #93C5FD; white-space: nowrap;">#${escapeHtml(item.id)}</td>
+        <td><span class="gaio-task-title-main">${escapeHtml(item.nome)}</span></td>
+        <td>${renderNaturezaPill(item.natureza)}</td>
+        <td style="white-space: nowrap; font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(formatUtcToLocal(item.criadaEm))}</td>
+        <td style="white-space: nowrap; font-size: 0.8rem; color: #6EE7B7; font-weight: 600;">${escapeHtml(formatUtcToLocal(item.aprovadaEm))}</td>
+        <td style="white-space: nowrap; font-size: 0.82rem; font-weight: 600;">${escapeHtml(formatDurationHours(item.leadTimeHours))}</td>
+      </tr>
+    `).join('');
+  }
+
+  function renderEmaEncerradasTable(items) {
+    if (!emaEncerradasTableBody) return;
+    if (emaEncerradasCountBadge) {
+      emaEncerradasCountBadge.textContent = `${items.length} encerrada${items.length === 1 ? '' : 's'}`;
+    }
+
+    if (!items.length) {
+      emaEncerradasTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">Nenhuma demanda encerrada encontrada para os filtros atuais.</td></tr>';
+      return;
+    }
+
+    emaEncerradasTableBody.innerHTML = items.map(item => {
+      const isReprovada = item.encerramento === 'REPROVADA';
+      const statusPill = isReprovada
+        ? '<span class="ingestion-status-pill status-error">REPROVADA</span>'
+        : '<span class="ingestion-status-pill status-fallback">CANCELADA</span>';
+      const notaCell = item.nota !== null && item.nota !== undefined
+        ? `<strong style="color: #F87171;">${Number(item.nota).toFixed(1).replace('.', ',')}</strong>`
+        : '<span style="color: var(--text-muted);">--</span>';
+
+      return `
+        <tr>
+          <td style="font-weight: 700; color: #94A3B8; white-space: nowrap;">#${escapeHtml(item.id)}</td>
+          <td>${statusPill}</td>
+          <td>${renderNaturezaPill(item.natureza)}</td>
+          <td style="white-space: nowrap;">${notaCell}</td>
+          <td style="white-space: nowrap; font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(formatUtcToLocal(item.criadaEm))}</td>
+          <td style="white-space: nowrap; font-size: 0.8rem; color: var(--text-secondary);">${escapeHtml(formatUtcToLocal(item.encerradaEm))}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function loadEmaAprovadas() {
+    if (!window.PapagaioAPI || !emaAprovadasTableBody) return;
+    try {
+      const filters = { limit: 200 };
+      if (emaAprovadasNaturezaFilter && emaAprovadasNaturezaFilter.value) {
+        filters.natureza = emaAprovadasNaturezaFilter.value;
+      }
+      if (emaAprovadasSearchInput && emaAprovadasSearchInput.value.trim()) {
+        filters.search = emaAprovadasSearchInput.value.trim();
+      }
+      const res = await window.PapagaioAPI.getEmaAprovadas(filters);
+      renderEmaAprovadasTable(res.items || []);
+    } catch (err) {
+      console.warn('[PAPAGaio] Erro ao carregar aprovadas do EMA:', err.message);
+    }
+  }
+
+  async function loadEmaEncerradas() {
+    if (!window.PapagaioAPI || !emaEncerradasTableBody) return;
+    try {
+      const filters = { limit: 200 };
+      if (emaEncerradasTipoFilter && emaEncerradasTipoFilter.value) {
+        filters.encerramento = emaEncerradasTipoFilter.value;
+      }
+      if (emaEncerradasNaturezaFilter && emaEncerradasNaturezaFilter.value) {
+        filters.natureza = emaEncerradasNaturezaFilter.value;
+      }
+      const res = await window.PapagaioAPI.getEmaEncerradas(filters);
+      renderEmaEncerradasTable(res.items || []);
+    } catch (err) {
+      console.warn('[PAPAGaio] Erro ao carregar encerradas do EMA:', err.message);
+    }
+  }
+
+  async function loadEmaDashboard() {
+    if (!window.PapagaioAPI) return;
+    try {
+      const payload = await window.PapagaioAPI.getEmaDashboard();
+      applyEmaDashboardPayload(payload);
+      await Promise.all([loadEmaAprovadas(), loadEmaEncerradas()]);
+    } catch (err) {
+      console.warn('[PAPAGaio] Erro ao carregar painel do EMA:', err.message);
+    }
+  }
+
+  if (emaAprovadasNaturezaFilter) emaAprovadasNaturezaFilter.addEventListener('change', loadEmaAprovadas);
+  if (emaAprovadasSearchInput) {
+    let emaSearchTimer = null;
+    emaAprovadasSearchInput.addEventListener('input', () => {
+      clearTimeout(emaSearchTimer);
+      emaSearchTimer = setTimeout(loadEmaAprovadas, 220);
+    });
+  }
+  if (emaEncerradasTipoFilter) emaEncerradasTipoFilter.addEventListener('change', loadEmaEncerradas);
+  if (emaEncerradasNaturezaFilter) emaEncerradasNaturezaFilter.addEventListener('change', loadEmaEncerradas);
+
+  if (btnSyncEma) {
+    btnSyncEma.addEventListener('click', async () => {
+      if (!window.PapagaioAPI) return;
+      const original = btnSyncEma.textContent;
+      btnSyncEma.disabled = true;
+      btnSyncEma.textContent = '⏳ Sincronizando EMA...';
+      try {
+        const payload = await window.PapagaioAPI.syncEma();
+        applyEmaDashboardPayload(payload);
+        await Promise.all([loadEmaAprovadas(), loadEmaEncerradas(), loadIngestionLogs()]);
+
+        if (payload.ok) {
+          showToast({
+            title: 'EMA Sincronizado!',
+            message: `${payload.counts?.aprovadasStored || 0} aprovada(s) e ${payload.counts?.encerradasStored || 0} encerrada(s) atualizadas no SQLite.`,
+            type: 'success',
+            duration: 4000
+          });
+        } else {
+          showToast({
+            title: 'Sincronização EMA com Aviso',
+            message: payload.error || payload.sync?.error || 'Verifique a configuração do EMA no servidor.',
+            type: 'warning',
+            duration: 5000
+          });
+        }
+      } catch (err) {
+        showToast({
+          title: 'Erro ao sincronizar EMA',
+          message: err.message || 'Falha de comunicação com o backend.',
+          type: 'error'
+        });
+      } finally {
+        btnSyncEma.disabled = false;
+        btnSyncEma.textContent = original;
+      }
+    });
+  }
+
+  // ==========================================================================
   // INICIALIZAÇÃO E POLLING EM TEMPO REAL
   // ==========================================================================
   const savedView = localStorage.getItem('papagaio_active_view') || 'telemetry';
@@ -1784,6 +2333,7 @@
   loadTelemetryData();
   loadGaioUsers();
   loadKanbanData();
+  loadEmaDashboard();
   loadIngestionLogs();
 
   // Polling ao vivo no backend (/api/telemetry/realtime) a cada 5 segundos

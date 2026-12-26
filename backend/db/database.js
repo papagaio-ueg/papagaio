@@ -172,6 +172,54 @@ function initSchema(db) {
 
     CREATE INDEX IF NOT EXISTS idx_gaio_users_history_time
       ON gaio_users_history (recorded_at DESC);
+
+    CREATE TABLE IF NOT EXISTS ema_summary_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      aguardando_analise INTEGER NOT NULL DEFAULT 0,
+      em_analise INTEGER NOT NULL DEFAULT 0,
+      em_diligencia INTEGER NOT NULL DEFAULT 0,
+      aprovadas INTEGER NOT NULL DEFAULT 0,
+      recusadas INTEGER NOT NULL DEFAULT 0,
+      apagadas INTEGER NOT NULL DEFAULT 0,
+      gerado_em TEXT NOT NULL,
+      source_url TEXT NOT NULL,
+      recorded_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ema_summary_history_time
+      ON ema_summary_history (recorded_at DESC);
+
+    CREATE TABLE IF NOT EXISTS ema_aprovadas (
+      id INTEGER PRIMARY KEY,
+      nome TEXT NOT NULL,
+      natureza TEXT,
+      criada_em TEXT,
+      aprovada_em TEXT,
+      lead_time_hours REAL,
+      source_url TEXT NOT NULL,
+      synced_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ema_aprovadas_date
+      ON ema_aprovadas (aprovada_em DESC);
+
+    CREATE TABLE IF NOT EXISTS ema_encerradas (
+      id INTEGER PRIMARY KEY,
+      encerramento TEXT NOT NULL CHECK (encerramento IN ('REPROVADA', 'CANCELADA')),
+      natureza TEXT,
+      nota REAL,
+      criada_em TEXT,
+      encerrada_em TEXT,
+      lead_time_hours REAL,
+      source_url TEXT NOT NULL,
+      synced_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ema_encerradas_date
+      ON ema_encerradas (encerrada_em DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_ema_encerradas_tipo
+      ON ema_encerradas (encerramento);
   `);
 
   // Migrações idempotentes para bancos SQLite já existentes

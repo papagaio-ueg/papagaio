@@ -3447,3 +3447,125 @@ body.modal-open {
   background: linear-gradient(90deg, #3B82F6, #10B981);
   border-radius: 999px;
 }
+
+/* ==========================================================================
+   PAINEL ANALÍTICO EMA (PORTAS DO PAPAGAIO NO EMA)
+   ========================================================================== */
+.view-switch-btn.tab-ema.active {
+  background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+  color: #FFFFFF;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
+}
+
+.ema-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.ema-kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 3px solid var(--border-color);
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.ema-kpi-card:hover {
+  transform: translateY(-2px);
+}
+
+.ema-kpi-queue { border-top-color: #60A5FA; }
+.ema-kpi-analysis { border-top-color: #A855F7; }
+.ema-kpi-diligence { border-top-color: #F59E0B; }
+.ema-kpi-approved { border-top-color: #10B981; }
+.ema-kpi-rejected { border-top-color: #EF4444; }
+.ema-kpi-deleted { border-top-color: #94A3B8; }
+
+.ema-kpi-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+  color: var(--text-secondary);
+}
+
+.ema-kpi-value {
+  font-size: 1.95rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.1;
+  letter-spacing: -0.5px;
+}
+
+.ema-kpi-desc {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
+.ema-derived-row {
+  margin-bottom: 22px;
+}
+
+.ema-natureza-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ema-table-card {
+  margin-top: 22px;
+}
+
+.ema-table-closed {
+  border-top-color: #EF4444;
+}
+
+.ema-natureza-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.ema-natureza-badge.nat-ti {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93C5FD;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+.ema-natureza-badge.nat-tcc {
+  background: rgba(168, 85, 247, 0.16);
+  color: #D8B4FE;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+}
+
+.ema-natureza-badge.nat-none {
+  background: rgba(148, 163, 184, 0.14);
+  color: #94A3B8;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+@media (max-width: 1280px) {
+  .ema-kpi-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .ema-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

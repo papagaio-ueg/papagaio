@@ -13,12 +13,13 @@ O **PAPAGaio** é uma plataforma de inteligência analítica e dashboard educaci
   * **Biblioteca de Gráficos:** **Chart.js (CDN)** para renderização de gráficos responsivos, interativos e com animações fluidas (Rosca, Barras Horizontais, Linhas e Medidores).
 * **Back-end e Persistência:**
   * **Node.js (v26+) + Express:** Servidor unificado na porta `3000` que serve tanto as rotas REST (`/api/*`) quanto os arquivos estáticos do front-end.
-  * **SQLite Local (`node:sqlite` nativo):** Banco relacional leve em `data/papagaio.db` (com WAL, índices temporais e migrações idempotentes via `ensureColumn`) armazenando histórico de métricas por dia/semana/mês/ano (`telemetry_samples`), aplicações (`applications`), tarefas do Kanban expandidas (`kanban_tasks` com `raw_status`, `progress`, `valor`, `custo`, `complexity`, `project_id`, `project_name`), snapshots históricos de tarefas (`gaio_tasks_history`), usuários e histórico do Gaio (`gaio_users`, `gaio_users_history`), usuários/sessões/verificação do app (`users`, `sessions`, `verification_codes`) e logs de auditoria de ingestão (`ingestion_logs`) — com schema pronto para migração futura para PostgreSQL.
+  * **SQLite Local (`node:sqlite` nativo):** Banco relacional leve em `data/papagaio.db` (com WAL, índices temporais e migrações idempotentes via `ensureColumn`) armazenando histórico de métricas por dia/semana/mês/ano (`telemetry_samples`), aplicações (`applications`), tarefas do Kanban expandidas (`kanban_tasks` com `raw_status`, `progress`, `valor`, `custo`, `complexity`, `project_id`, `project_name`), snapshots históricos de tarefas (`gaio_tasks_history`), usuários e histórico do Gaio (`gaio_users`, `gaio_users_history`), dados e snapshots históricos do EMA (`ema_summary_history`, `ema_aprovadas`, `ema_encerradas`), usuários/sessões/verificação do app (`users`, `sessions`, `verification_codes`) e logs de auditoria de ingestão (`ingestion_logs`) — com schema pronto para migração futura para PostgreSQL.
   * **Segurança de Autenticação:** Senhas com hash `crypto.scrypt` + salt aleatório, tokens de sessão Bearer (expiração de 7 dias) e códigos de verificação de 6 dígitos armazenados no banco com expiração de 15 minutos.
   * **Arquitetura de Adapters (`backend/adapters/`):**
     * **`publicApisAdapter.js` (Ativo via `DATA_PROVIDER=public`):** Consome APIs públicas reais da internet (**JSONPlaceholder**, **DummyJSON**, **Open-Meteo**) e métricas reais do sistema operacional (`os` / `process`) para validar telemetria e fallback ponta a ponta.
     * **`gaioApiAdapter.js` (Integração ativa com GAIO Bridge & Usuários + contrato de telemetria para `DATA_PROVIDER=gaio`):** Já integrado oficialmente ao **GAIO SSO Bridge** (`GAIO_BRIDGE_URL=https://gestorgaio.com.br/api/sso/bridge/papagaio` com header `X-GAIO-KEY` via `GAIO_SSO_KEY`) para ingestão e normalização das tarefas reais do Gaio, e ao endpoint de **Usuários Admin** (`GAIO_USERS_API_URL=https://gestorgaio.com.br/api/admin/daniel-tab/users` via `GAIO_SESSION_COOKIE` / `GAIO_API_TOKEN`). O contrato de telemetria (`GAIO_API_URL`) segue pronto para plugar as rotas oficiais de CPU/RAM/Uptime assim que disponibilizadas.
-  * **Motor de Ingestão de Dados (`backend/services/ingestionService.js`):** Suporta sincronização sob demanda (`POST /api/ingest/sync`), agendamento automático periódico (`INGEST_INTERVAL_SECONDS`) e **ingestão direta de JSON via rota** (`POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `POST /api/ingest/gaio-users` e `POST /api/ingest/gaio-tasks`), registrando cada execução na tabela `ingestion_logs`.
+    * **`emaApiAdapter.js` (Integração pronta com o EMA — somente leitura):** Consome as 3 portas GET do EMA em `EMA_API_URL` (`https://emma.gestorgaio.com.br/api/integracao/papagaio/{resumo,aprovadas,encerradas}`) autenticando via `Authorization: Bearer <EMA_API_TOKEN>` (também aceita `PAPAGAIO_TOKEN` no `.env`). O token fica estritamente no servidor (nunca no navegador nem no repositório). Faz paginação automática (`page=0..totalPages-1`, `size=500`) e trata códigos `400`, `401`, `429` (com `Retry-After`) e `503`.
+  * **Motor de Ingestão de Dados (`backend/services/ingestionService.js`):** Suporta sincronização sob demanda (`POST /api/ingest/sync`), agendamento automático periódico (`INGEST_INTERVAL_SECONDS`, incluindo coleta recorrente do EMA quando o token estiver configurado) e **ingestão direta de JSON via rota** (`POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `POST /api/ingest/gaio-users`, `POST /api/ingest/gaio-tasks` e `POST /api/ingest/ema`), registrando cada execução na tabela `ingestion_logs`.
 * **Paleta de Cores Oficial (Dark Slate & Cores da Arara):**
   * **Emblema Oficial:** Círculo minimalista escuro com a arara geométrica estilizada em Azul Royal, Verde Esmeralda, Bico Laranja e face Branca.
   * **Superfícies Dark Slate:** `#0B1120` (Fundo principal da aplicação), `#162032` (Superfície dos cards e containers), `#101927` (Painéis internos e inputs).
@@ -89,7 +90,13 @@ O dashboard do PAPAGaio consolida os dados operacionais do Kanban e do Gaio:
    * **Lista de Usuários da API Gaio (abaixo do gráfico de consumo de memória/CPU):** Consumo intermediado pelo backend (`GET /api/gaio/users`, `POST /api/gaio/users/sync`, `POST /api/ingest/gaio-users`) a partir de `https://gestorgaio.com.br/api/admin/daniel-tab/users`, persistindo os usuários (chave `"nome"`) na tabela `gaio_users` e snapshots em `gaio_users_history` no SQLite, com painel colapsável para envio de Cookie/Token ou ingestão manual de JSON.
    * Botão de ingestão imediata (`POST /api/ingest/sync`) e tabela de auditoria em tempo real (`GET /api/ingest/logs`) exibindo endpoints consumidos, status, latência em ms e registros ingeridos.
 
-7. **Perfil Customizável e Rodapé Padrão:**
+7. **Painel Analítico do EMA (Visão `EMA (Demandas)`):**
+   * Consome as 3 portas somente leitura do EMA via backend (`/api/ema/*`), sem expor dados pessoais de candidatos/avaliadores e mantendo o token `EMA_API_TOKEN` / `PAPAGAIO_TOKEN` exclusivamente no `.env` do servidor.
+   * **Cards de Resumo (6 situações):** `Aguardando Análise`, `Em Análise`, `Em Diligência`, `Aprovadas`, `Recusadas` e `Apagadas`, acompanhados de indicadores derivados (Total de Demandas, Taxa de Aprovação, Tempo Médio e Mediana até Aprovação por `TI`/`TCC`, Nota Média das Recusadas e quantidade de snapshots históricos).
+   * **Gráficos Analíticos (Chart.js):** Distribuição atual por situação (Doughnut), evolução histórica da fila (`aguardandoAnalise`, `emAnalise`, `emDiligencia`) a partir de `ema_summary_history`, série mensal de aprovações/recusas/cancelamentos e distribuição das notas das recusadas (`< 4,0`).
+   * **Tabelas Filtráveis:** Lista de demandas aprovadas (filtros por natureza `TI`/`TCC` e busca por nome/ID, exibindo tempo até aprovação) e lista de demandas encerradas (filtros por `REPROVADA`/`CANCELADA` e natureza, com ID do registro e nota quando recusada).
+
+8. **Perfil Customizável e Rodapé Padrão:**
    * Modal de perfil no header (`GET/PUT /api/profile`) com alteração de nome de exibição, upload de foto (PNG/JPG/WEBP até 2MB) e avatares preset.
    * Rodapé discreto (`.app-footer`) presente no `index.html` e `dashboard.html` com versão do sistema e links de suporte.
 
@@ -102,8 +109,12 @@ O dashboard do PAPAGaio consolida os dados operacionais do Kanban e do Gaio:
 * **Usuários & Tarefas Gaio (via Backend):**
   * `GET /api/gaio/users`, `GET|POST /api/gaio/users/sync`, `GET /api/gaio/users/history`
   * `GET /api/gaio/tasks` (filtros: `status`, `rawStatus`, `project`/`tag`, `assignee`, `search`, `limit`), `GET|POST /api/gaio/tasks/sync`, `GET /api/gaio/tasks/history`
+* **EMA (Portas do Papagaio no EMA via Backend):**
+  * `GET /api/ema/dashboard` (consolidado: resumo, histórico, séries mensais, tempo até aprovação e notas), `GET /api/ema/resumo`, `GET /api/ema/history`
+  * `GET /api/ema/aprovadas` (filtros: `natureza`, `search`, `limit`), `GET /api/ema/encerradas` (filtros: `encerramento`, `natureza`, `limit`)
+  * `GET|POST /api/ema/sync` (sincronização ao vivo paginada)
 * **Kanban:** `GET /api/kanban/summary`, `GET /api/kanban/tasks` (filtros: `status`, `rawStatus`, `project`/`tag`, `assignee`, `search`, `limit`)
-* **Ingestão de Dados & Adapters:** `POST /api/ingest/sync`, `POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `POST /api/ingest/gaio-users`, `POST /api/ingest/gaio-tasks`, `GET /api/ingest/logs`, `GET /api/ingest/adapters`
+* **Ingestão de Dados & Adapters:** `POST /api/ingest/sync`, `POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `POST /api/ingest/gaio-users`, `POST /api/ingest/gaio-tasks`, `POST /api/ingest/ema`, `GET /api/ingest/logs`, `GET /api/ingest/adapters`
 
 ---
 
@@ -114,7 +125,8 @@ papagaio/
 │   ├── adapters/
 │   │   ├── index.js               # Seleção dinâmica entre PublicApisAdapter e GaioApiAdapter
 │   │   ├── publicApisAdapter.js   # Consumo de APIs públicas reais (JSONPlaceholder, DummyJSON, Open-Meteo + OS)
-│   │   └── gaioApiAdapter.js      # Integração GAIO SSO Bridge (tarefas), Usuários Gaio e contrato de telemetria
+│   │   ├── gaioApiAdapter.js      # Integração GAIO SSO Bridge (tarefas), Usuários Gaio e contrato de telemetria
+│   │   └── emaApiAdapter.js       # Integração somente leitura com o EMA (resumo, aprovadas e encerradas paginadas)
 │   ├── config/
 │   │   └── env.js                 # Variáveis de ambiente (.env) e configurações globais
 │   ├── db/
@@ -124,12 +136,14 @@ papagaio/
 │   │   └── authMiddleware.js      # Validação de Bearer Token
 │   ├── routes/
 │   │   ├── authRoutes.js          # Rotas de autenticação e perfil
+│   │   ├── emaRoutes.js           # Rotas do EMA (dashboard, resumo, histórico, aprovadas, encerradas e sync)
 │   │   ├── gaioRoutes.js          # Rotas de usuários e tarefas do Gaio (SSO Bridge + históricos)
 │   │   ├── telemetryRoutes.js     # Rotas de telemetria histórica e tempo real
 │   │   ├── kanbanRoutes.js        # Rotas do resumo e tarefas do Kanban com filtros avançados
 │   │   └── ingestionRoutes.js     # Rotas de sincronização externa, ingestão JSON direta e logs
 │   ├── services/
 │   │   ├── authService.js         # Regras de cadastro, scrypt, sessões e perfil
+│   │   ├── emaService.js          # Persistência SQLite do EMA, snapshots históricos e métricas analíticas
 │   │   ├── gaioUsersService.js    # Sincronização, persistência SQLite e histórico de usuários Gaio
 │   │   ├── ingestionService.js    # Pipeline de ingestão (telemetria, Kanban, GAIO Bridge) e auditoria
 │   │   ├── telemetryService.js    # Agregações históricas (dia/semana/mês/ano) e min/média/máx
@@ -141,7 +155,7 @@ papagaio/
 ├── js/
 │   ├── api.js                     # Cliente HTTP centralizado para comunicação com /api/*
 │   ├── auth.js                    # Lógica de autenticação integrada ao backend (com fallback local)
-│   └── dashboard.js               # Dashboard analítico (Telemetria, Usuários, Tarefas GAIO, Logs e Kanban)
+│   └── dashboard.js               # Dashboard analítico (Telemetria, Usuários, Tarefas GAIO, EMA, Logs e Kanban)
 ├── dashboard.html                 # Visão analítica pós-login em tema Dark Slate
 ├── index.html                     # Ponto de entrada (Login, Registro e Verificação de E-mail)
 ├── .env.example                   # Modelo de configuração de ambiente, DATA_PROVIDER e credenciais Gaio

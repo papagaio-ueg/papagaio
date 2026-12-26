@@ -54,6 +54,15 @@
         </svg>
         <span>Fluxo Kanban</span>
       </button>
+      <button type="button" class="view-switch-btn tab-ema" id="btnTabEma" role="tab" aria-selected="false" aria-controls="viewEma" data-view="ema">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="16" y1="13" x2="8" y2="13"></line>
+          <line x1="16" y1="17" x2="8" y2="17"></line>
+        </svg>
+        <span>EMA (Demandas)</span>
+      </button>
     </nav>
 
     <!-- Perfil e Logout -->
@@ -1024,6 +1033,247 @@
     </article>
 
     </section> <!-- Fim do #viewKanban -->
+
+    <!-- ========================================================
+         VISÃO 3: INTEGRAÇÃO EMA (PORTAS DO PAPAGAIO NO EMA)
+         ======================================================== -->
+    <section id="viewEma" class="dashboard-view" role="tabpanel" aria-labelledby="btnTabEma">
+
+      <!-- Cabeçalho da Visão EMA -->
+      <div class="dashboard-header">
+        <div class="dashboard-title-area">
+          <h1>Painel Analítico do EMA</h1>
+          <p>Acompanhamento de demandas, fila de análise, aprovações, recusas, cancelamentos e distribuição de notas via API somente leitura.</p>
+        </div>
+
+        <div class="dashboard-controls">
+          <span class="ingestion-status-pill status-fallback" id="emaSyncStatusBadge">Verificando...</span>
+          <span class="server-pill-tag" id="emaGeneratedAtBadge" title="Data da última contagem recebida do EMA">Sem leitura ainda</span>
+          <button type="button" class="btn-filter-app" id="btnSyncEma" title="Consultar /resumo, /aprovadas e /encerradas no servidor EMA">
+            🔄 Sincronizar EMA
+          </button>
+        </div>
+      </div>
+
+      <!-- Banner de Status / Configuração Segura no Servidor -->
+      <div class="gaio-users-status-banner hidden" id="emaStatusBanner" role="status"></div>
+
+      <!-- Cards de Resumo das 6 Situações do EMA (/api/integracao/papagaio/resumo) -->
+      <section class="ema-kpi-grid" aria-label="Totais por situação no EMA">
+        <article class="ema-kpi-card ema-kpi-queue">
+          <div class="ema-kpi-label">Aguardando Análise</div>
+          <div class="ema-kpi-value" id="emaKpiAguardando">0</div>
+          <div class="ema-kpi-desc">Na fila, sem avaliador</div>
+        </article>
+
+        <article class="ema-kpi-card ema-kpi-analysis">
+          <div class="ema-kpi-label">Em Análise</div>
+          <div class="ema-kpi-value" id="emaKpiEmAnalise">0</div>
+          <div class="ema-kpi-desc">Com um avaliador</div>
+        </article>
+
+        <article class="ema-kpi-card ema-kpi-diligence">
+          <div class="ema-kpi-label">Em Diligência</div>
+          <div class="ema-kpi-value" id="emaKpiEmDiligencia">0</div>
+          <div class="ema-kpi-desc">Aguardando candidato</div>
+        </article>
+
+        <article class="ema-kpi-card ema-kpi-approved">
+          <div class="ema-kpi-label">Aprovadas</div>
+          <div class="ema-kpi-value" id="emaKpiAprovadas">0</div>
+          <div class="ema-kpi-desc">Nota 7 ou mais</div>
+        </article>
+
+        <article class="ema-kpi-card ema-kpi-rejected">
+          <div class="ema-kpi-label">Recusadas</div>
+          <div class="ema-kpi-value" id="emaKpiRecusadas">0</div>
+          <div class="ema-kpi-desc">Avaliador (nota &lt; 4)</div>
+        </article>
+
+        <article class="ema-kpi-card ema-kpi-deleted">
+          <div class="ema-kpi-label">Apagadas</div>
+          <div class="ema-kpi-value" id="emaKpiApagadas">0</div>
+          <div class="ema-kpi-desc">Canceladas pelo candidato</div>
+        </article>
+      </section>
+
+      <!-- Faixa de Indicadores Derivados -->
+      <div class="gaio-users-summary-row ema-derived-row">
+        <span class="gaio-summary-pill">Total de Demandas: <strong id="emaStatTotalDemandas">0</strong></span>
+        <span class="gaio-summary-pill">Taxa de Aprovação: <strong id="emaStatTaxaAprovacao">--</strong></span>
+        <span class="gaio-summary-pill">Tempo Médio até Aprovação: <strong id="emaStatAvgLeadTime">--</strong></span>
+        <span class="gaio-summary-pill">Mediana (TI / TCC): <strong id="emaStatLeadByNat">--</strong></span>
+        <span class="gaio-summary-pill">Nota Média das Recusadas: <strong id="emaStatAvgGrade">--</strong></span>
+        <span class="gaio-summary-pill">Leituras no Histórico: <strong id="emaStatHistoryCount">0</strong></span>
+      </div>
+
+      <!-- Grid de Gráficos Analíticos do EMA -->
+      <div class="panels-grid">
+
+        <!-- Painel 1: Distribuição Atual por Situação -->
+        <article class="panel-card panel-col-5">
+          <div class="panel-header">
+            <div class="panel-title-area">
+              <h2 class="panel-title">Situação Atual das Demandas</h2>
+              <span class="panel-subtitle">Proporção consolidada das 6 situações do EMA</span>
+            </div>
+            <span class="panel-badge">Resumo</span>
+          </div>
+          <div class="chart-container-relative">
+            <canvas id="emaStatusDonutChart"></canvas>
+          </div>
+        </article>
+
+        <!-- Painel 2: Evolução Histórica (Em Análise / Em Diligência / Fila) -->
+        <article class="panel-card panel-col-7">
+          <div class="panel-header">
+            <div class="panel-title-area">
+              <h2 class="panel-title">Evolução da Fila (Análise &amp; Diligência)</h2>
+              <span class="panel-subtitle">Histórico acumulado das leituras de /resumo salvas no SQLite</span>
+            </div>
+            <span class="panel-badge">Histórico</span>
+          </div>
+          <div class="chart-container-relative">
+            <canvas id="emaEvolutionLineChart"></canvas>
+          </div>
+        </article>
+
+        <!-- Painel 3: Aprovações, Recusas e Cancelamentos por Mês -->
+        <article class="panel-card panel-col-7">
+          <div class="panel-header">
+            <div class="panel-title-area">
+              <h2 class="panel-title">Aprovações, Recusas e Cancelamentos por Mês</h2>
+              <span class="panel-subtitle">Série mensal calculada a partir de /aprovadas e /encerradas</span>
+            </div>
+            <span class="panel-badge">Mensal</span>
+          </div>
+          <div class="chart-container-relative">
+            <canvas id="emaMonthlyBarChart"></canvas>
+          </div>
+        </article>
+
+        <!-- Painel 4: Distribuição de Notas das Recusadas -->
+        <article class="panel-card panel-col-5">
+          <div class="panel-header">
+            <div class="panel-title-area">
+              <h2 class="panel-title">Distribuição das Notas (Recusadas)</h2>
+              <span class="panel-subtitle">Faixas de nota (&lt; 4,0) e divisão por natureza (TI vs TCC)</span>
+            </div>
+            <span class="panel-badge">Avaliação</span>
+          </div>
+          <div class="chart-container-relative">
+            <canvas id="emaGradesBarChart"></canvas>
+          </div>
+          <div class="ema-natureza-breakdown" id="emaNaturezaBreakdown">
+            <span class="gaio-summary-pill">Aprovadas TI: <strong id="emaNatAprovTI">0</strong></span>
+            <span class="gaio-summary-pill">Aprovadas TCC: <strong id="emaNatAprovTCC">0</strong></span>
+            <span class="gaio-summary-pill">Recusadas TI/TCC: <strong id="emaNatReprovSplit">0 / 0</strong></span>
+          </div>
+        </article>
+
+      </div>
+
+      <!-- Tabela 1: Lista de Demandas Aprovadas -->
+      <article class="gaio-tasks-card ema-table-card" aria-label="Demandas aprovadas no EMA">
+        <div class="gaio-users-header">
+          <div class="chart-header-left">
+            <h3>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              </svg>
+              <span>Demandas Aprovadas</span>
+            </h3>
+            <p>Origem: <code>/api/integracao/papagaio/aprovadas</code> (da aprovada mais nova para a mais antiga)</p>
+          </div>
+
+          <div class="gaio-users-controls">
+            <span class="telemetry-period-indicator" id="emaAprovadasCountBadge">0 aprovadas</span>
+            <select id="emaAprovadasNaturezaFilter" class="gaio-tasks-select" aria-label="Filtrar aprovadas por natureza">
+              <option value="">Todas as Naturezas</option>
+              <option value="TI">TI (Projeto de TI)</option>
+              <option value="TCC">TCC (Trabalho de Conclusão)</option>
+            </select>
+            <input
+              type="search"
+              id="emaAprovadasSearchInput"
+              class="gaio-users-search"
+              placeholder="Buscar demanda ou ID..."
+              aria-label="Buscar demanda aprovada"
+            >
+          </div>
+        </div>
+
+        <div class="table-responsive-wrapper gaio-tasks-table-wrap">
+          <table class="telemetry-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nome da Demanda</th>
+                <th>Natureza</th>
+                <th>Criada em</th>
+                <th>Aprovada em</th>
+                <th>Tempo até Aprovação</th>
+              </tr>
+            </thead>
+            <tbody id="emaAprovadasTableBody">
+              <tr><td colspan="6" style="text-align:center; color: var(--text-muted);">Nenhuma demanda aprovada carregada ainda.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Tabela 2: Lista de Demandas Encerradas (Recusadas e Apagadas) -->
+      <article class="gaio-tasks-card ema-table-card ema-table-closed" aria-label="Demandas encerradas no EMA">
+        <div class="gaio-users-header">
+          <div class="chart-header-left">
+            <h3>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="15" y1="9" x2="9" y2="15"></line>
+                <line x1="9" y1="9" x2="15" y2="15"></line>
+              </svg>
+              <span>Demandas Encerradas (Recusadas &amp; Apagadas)</span>
+            </h3>
+            <p>Origem: <code>/api/integracao/papagaio/encerradas</code> — o ID corresponde ao registro de encerramento (nome e comentário não são expostos pelo EMA).</p>
+          </div>
+
+          <div class="gaio-users-controls">
+            <span class="telemetry-period-indicator" id="emaEncerradasCountBadge">0 encerradas</span>
+            <select id="emaEncerradasTipoFilter" class="gaio-tasks-select" aria-label="Filtrar por tipo de encerramento">
+              <option value="">Todos os Encerramentos</option>
+              <option value="REPROVADA">REPROVADA (Avaliador)</option>
+              <option value="CANCELADA">CANCELADA (Candidato)</option>
+            </select>
+            <select id="emaEncerradasNaturezaFilter" class="gaio-tasks-select" aria-label="Filtrar encerradas por natureza">
+              <option value="">Todas as Naturezas</option>
+              <option value="TI">TI</option>
+              <option value="TCC">TCC</option>
+              <option value="NAO_INFORMADA">Não informada</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-responsive-wrapper gaio-tasks-table-wrap">
+          <table class="telemetry-table">
+            <thead>
+              <tr>
+                <th>Registro #</th>
+                <th>Encerramento</th>
+                <th>Natureza</th>
+                <th>Nota</th>
+                <th>Criada em</th>
+                <th>Encerrada em</th>
+              </tr>
+            </thead>
+            <tbody id="emaEncerradasTableBody">
+              <tr><td colspan="6" style="text-align:center; color: var(--text-muted);">Nenhuma demanda encerrada carregada ainda.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+    </section> <!-- Fim do #viewEma -->
   </main>
 
   <!-- Rodapé Discreto (Suporte e Versão) -->

@@ -17,7 +17,11 @@ const env = {
   GAIO_SSO_KEY: process.env.GAIO_SSO_KEY || 'gaio_sso_40c0db1115e9e73361d3b70d6887b2219e2b3f17',
   GAIO_API_TOKEN: process.env.GAIO_API_TOKEN || '',
   GAIO_SESSION_COOKIE: process.env.GAIO_SESSION_COOKIE || process.env.GAIO_API_COOKIE || '',
-  GAIO_TIMEOUT_MS: Number(process.env.GAIO_TIMEOUT_MS) || 8000
+  GAIO_TIMEOUT_MS: Number(process.env.GAIO_TIMEOUT_MS) || 8000,
+  // Integração EMA (https://emma.gestorgaio.com.br) — token exclusivamente no servidor (.env)
+  EMA_API_URL: (process.env.EMA_API_URL || 'https://emma.gestorgaio.com.br/api/integracao/papagaio').replace(/\/$/, ''),
+  EMA_API_TOKEN: (process.env.EMA_API_TOKEN || process.env.PAPAGAIO_TOKEN || '').trim(),
+  EMA_TIMEOUT_MS: Number(process.env.EMA_TIMEOUT_MS) || 10000
 };
 
 module.exports = env;

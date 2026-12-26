@@ -54,6 +54,7 @@ Plataforma de inteligência analítica, telemetria de infraestrutura e dashboard
 * **Telemetria & Infraestrutura:** Gráfico dinâmico de CPU, Memória RAM e Usuários com filtro por aplicação e período (**Dia / 24h**, **Semana / 7d**, **Mês / 30d**, **Ano / 12m**), métricas de **Mínimo, Média e Máximo**, mostradores em tempo real (tacômetros, temperatura, uptime e requisições/s) e tabela de **Logs de Ingestão**.
 * **Lista de Usuários (API Gaio):** Exibição dos usuários consumidos via backend (`https://gestorgaio.com.br/api/admin/daniel-tab/users`), busca instantânea, contagem de perfis (Professores, Gestores Globais, Aba Daniel e Snapshots) e painel colapsável para autenticação por Cookie/Token ou ingestão manual de JSON.
 * **Fluxo Kanban & Explorador de Tarefas GAIO (SSO Bridge):** Funil de status (A Fazer, Em Andamento, Concluídas), gráfico de **Carga por Projeto / Disciplina**, velocímetro de **Saúde das Entregas**, linha do tempo de produtividade e explorador interativo das tarefas do **GAIO SSO Bridge** com filtros por projeto, status e busca por título/responsável.
+* **Painel Analítico do EMA (`EMA (Demandas)`):** Integração somente leitura com `https://emma.gestorgaio.com.br/api/integracao/papagaio` (`/resumo`, `/aprovadas`, `/encerradas`), 6 cards de situação, evolução histórica da fila (`aguardandoAnalise`, `emAnalise`, `emDiligencia`) salva no SQLite, série mensal de aprovações/recusas/cancelamentos, tempo até aprovação (`TI` vs `TCC`), distribuição de notas das recusadas (`< 4,0`) e tabelas filtráveis.
 * **Perfil & Rodapé Padrão:** Modal de edição de perfil (nome, foto até 2MB e avatares preset) sincronizado com `/api/profile` e rodapé institucional (`.app-footer`) com versão do sistema e suporte.
 
 ---
@@ -81,16 +82,18 @@ Acesse no navegador: **http://localhost:3000**
 * `GET /api/telemetry/realtime?app=all` — Leitura instantânea para os mostradores em tempo real.
 * `GET /api/gaio/users`, `GET|POST /api/gaio/users/sync`, `GET /api/gaio/users/history` — Usuários da API Gaio, sincronização e snapshots históricos (`gaio_users` / `gaio_users_history`).
 * `GET /api/gaio/tasks`, `GET|POST /api/gaio/tasks/sync`, `GET /api/gaio/tasks/history` — Tarefas do **GAIO SSO Bridge**, sincronização e snapshots históricos (`kanban_tasks` / `gaio_tasks_history`).
+* `GET /api/ema/dashboard`, `GET /api/ema/resumo`, `GET /api/ema/history`, `GET /api/ema/aprovadas`, `GET /api/ema/encerradas`, `GET|POST /api/ema/sync` — Integração somente leitura com o **EMA** (`https://emma.gestorgaio.com.br/api/integracao/papagaio`), histórico de snapshots, série mensal, tempo até aprovação e distribuição de notas.
 * `GET /api/kanban/summary` e `GET /api/kanban/tasks` — Resumo consolidado e tarefas do Kanban com filtros (`status`, `rawStatus`, `project`/`tag`, `assignee`, `search`, `limit`).
 * `POST /api/ingest/sync` — Dispara ingestão ao vivo a partir das APIs externas configuradas.
-* `POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `POST /api/ingest/gaio-users` e `POST /api/ingest/gaio-tasks` — Rotas de **ingestão direta via JSON** (prontas para webhooks ou scripts).
+* `POST /api/ingest/telemetry`, `POST /api/ingest/kanban`, `POST /api/ingest/gaio-users`, `POST /api/ingest/gaio-tasks` e `POST /api/ingest/ema` — Rotas de **ingestão direta via JSON** (prontas para webhooks ou scripts).
 * `GET /api/ingest/logs` e `GET /api/ingest/adapters` — Auditoria das últimas ingestões (endpoint, status, latência e quantidade de registros) e adapters disponíveis.
 
-### Integração com as APIs do Gaio
+### Integração com as APIs do Gaio e EMA
 O backend usa o padrão **Adapter** em `backend/adapters/`:
-1. **GAIO SSO Bridge (Tarefas — ativo):** Consome `GAIO_BRIDGE_URL` (`https://gestorgaio.com.br/api/sso/bridge/papagaio`) autenticando via header `X-GAIO-KEY` (`GAIO_SSO_KEY`), normaliza os campos (status, prioridade, progresso, valor, custo, complexidade e projeto) e persiste em `kanban_tasks` + `gaio_tasks_history`.
-2. **Usuários Gaio (ativo via proxy backend):** Consome `GAIO_USERS_API_URL` (`https://gestorgaio.com.br/api/admin/daniel-tab/users`) com suporte a `GAIO_SESSION_COOKIE` / `GAIO_API_TOKEN` ou ingestão direta de JSON (`POST /api/ingest/gaio-users`), persistindo em `gaio_users` + `gaio_users_history`.
-3. **Telemetria (padrão `DATA_PROVIDER=public`):** Por padrão utiliza `backend/adapters/publicApisAdapter.js` (**JSONPlaceholder**, **DummyJSON**, **Open-Meteo** + métricas do Host OS). Quando as rotas oficiais de telemetria do Gaio estiverem disponíveis, copie `.env.example` para `.env`, configure `DATA_PROVIDER=gaio`, `GAIO_API_URL` e `GAIO_API_TOKEN`, e conecte o mapeamento em `backend/adapters/gaioApiAdapter.js`.
+1. **EMA (Demandas — somente leitura):** Consome `EMA_API_URL` (`https://emma.gestorgaio.com.br/api/integracao/papagaio/{resumo,aprovadas,encerradas}`) autenticando via `Authorization: Bearer <EMA_API_TOKEN>` (também aceita `PAPAGAIO_TOKEN` no `.env`). Por segurança, o token fica **exclusivamente no servidor** (nunca no navegador ou no repositório). Pagina automaticamente (`size=500`), trata `400`/`401`/`429` (`Retry-After`)/`503` e persiste snapshots históricos em `ema_summary_history`, `ema_aprovadas` e `ema_encerradas`.
+2. **GAIO SSO Bridge (Tarefas — ativo):** Consome `GAIO_BRIDGE_URL` (`https://gestorgaio.com.br/api/sso/bridge/papagaio`) autenticando via header `X-GAIO-KEY` (`GAIO_SSO_KEY`), normaliza os campos (status, prioridade, progresso, valor, custo, complexidade e projeto) e persiste em `kanban_tasks` + `gaio_tasks_history`.
+3. **Usuários Gaio (ativo via proxy backend):** Consome `GAIO_USERS_API_URL` (`https://gestorgaio.com.br/api/admin/daniel-tab/users`) com suporte a `GAIO_SESSION_COOKIE` / `GAIO_API_TOKEN` ou ingestão direta de JSON (`POST /api/ingest/gaio-users`), persistindo em `gaio_users` + `gaio_users_history`.
+4. **Telemetria (padrão `DATA_PROVIDER=public`):** Por padrão utiliza `backend/adapters/publicApisAdapter.js` (**JSONPlaceholder**, **DummyJSON**, **Open-Meteo** + métricas do Host OS). Quando as rotas oficiais de telemetria do Gaio estiverem disponíveis, copie `.env.example` para `.env`, configure `DATA_PROVIDER=gaio`, `GAIO_API_URL` e `GAIO_API_TOKEN`, e conecte o mapeamento em `backend/adapters/gaioApiAdapter.js`.
 
 ---
 
@@ -101,12 +104,12 @@ Para manter o código organizado entre os membros da equipe, o repositório segu
 ```text
 papagaio/
 ├── backend/
-│   ├── adapters/       # PublicApisAdapter e GaioApiAdapter (SSO Bridge, Usuários e Telemetria)
+│   ├── adapters/       # PublicApisAdapter, GaioApiAdapter (SSO Bridge, Usuários, Telemetria) e EmaApiAdapter
 │   ├── config/         # Configurações de ambiente (.env)
 │   ├── db/             # Conexão SQLite nativo (node:sqlite), migrações idempotentes e seed histórico
 │   ├── middleware/     # Autenticação via Bearer Token
-│   ├── routes/         # Rotas REST (auth, gaio, telemetry, kanban, ingest)
-│   ├── services/       # Regras de negócio, sincronização Gaio, agregações e pipeline de ingestão
+│   ├── routes/         # Rotas REST (auth, ema, gaio, telemetry, kanban, ingest)
+│   ├── services/       # Regras de negócio, sincronização EMA/Gaio, agregações e pipeline de ingestão
 │   └── server.js       # Servidor Express + estáticos do frontend + agendamento
 ├── assets/             # Imagens, ícones e logotipos do projeto
 ├── css/
@@ -114,10 +117,10 @@ papagaio/
 ├── js/
 │   ├── api.js          # Cliente HTTP centralizado para /api/*
 │   ├── auth.js         # Autenticação integrada ao backend
-│   └── dashboard.js    # Dashboard analítico (Telemetria, Usuários Gaio, Tarefas Bridge e Kanban)
+│   └── dashboard.js    # Dashboard analítico (Telemetria, Usuários Gaio, Tarefas Bridge, EMA e Kanban)
 ├── dashboard.html      # Tela principal pós-login
 ├── index.html          # Tela de autenticação (Login e Registro)
-├── .env.example        # Exemplo de variáveis de ambiente e credenciais Gaio
+├── .env.example        # Exemplo de variáveis de ambiente e credenciais Gaio/EMA
 ├── package.json        # Dependências e scripts do servidor
 ├── context.md          # Arquitetura detalhada e contratos da API
 ├── Checklist.md        # Acompanhamento de fases e entregas

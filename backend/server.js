@@ -7,12 +7,14 @@ const { seedDatabase } = require('./db/seed');
 const { listAvailableAdapters } = require('./adapters');
 const ingestionService = require('./services/ingestionService');
 const gaioUsersService = require('./services/gaioUsersService');
+const emaService = require('./services/emaService');
 
 const authRoutes = require('./routes/authRoutes');
 const telemetryRoutes = require('./routes/telemetryRoutes');
 const kanbanRoutes = require('./routes/kanbanRoutes');
 const ingestionRoutes = require('./routes/ingestionRoutes');
 const gaioRoutes = require('./routes/gaioRoutes');
+const emaRoutes = require('./routes/emaRoutes');
 
 function createApp() {
   // Inicializa banco SQLite e histórico base
@@ -56,6 +58,9 @@ function createApp() {
     const tasksCount = db.prepare('SELECT COUNT(*) AS total FROM kanban_tasks').get().total;
     const usersCount = db.prepare('SELECT COUNT(*) AS total FROM users').get().total;
     const gaioUsersCount = db.prepare('SELECT COUNT(*) AS total FROM gaio_users WHERE active = 1').get().total;
+    const emaAprovadasCount = db.prepare('SELECT COUNT(*) AS total FROM ema_aprovadas').get().total;
+    const emaEncerradasCount = db.prepare('SELECT COUNT(*) AS total FROM ema_encerradas').get().total;
+    const emaSnapshotsCount = db.prepare('SELECT COUNT(*) AS total FROM ema_summary_history').get().total;
 
     res.json({
       ok: true,
@@ -63,13 +68,17 @@ function createApp() {
       version: '1.1.0',
       provider: env.DATA_PROVIDER,
       adapters: listAvailableAdapters(),
+      emaTokenConfigured: Boolean(env.EMA_API_TOKEN),
       runtime: app.locals.getRuntimeStats(),
       database: {
         engine: 'sqlite (node:sqlite)',
         telemetrySamples: samplesCount,
         kanbanTasks: tasksCount,
         registeredUsers: usersCount,
-        gaioUsers: gaioUsersCount
+        gaioUsers: gaioUsersCount,
+        emaAprovadas: emaAprovadasCount,
+        emaEncerradas: emaEncerradasCount,
+        emaSummarySnapshots: emaSnapshotsCount
       },
       lastSync: ingestionService.getLastExternalMeta(),
       timestamp: new Date().toISOString()
@@ -82,6 +91,7 @@ function createApp() {
   app.use('/api/kanban', kanbanRoutes);
   app.use('/api/ingest', ingestionRoutes);
   app.use('/api/gaio', gaioRoutes);
+  app.use('/api/ema', emaRoutes);
 
   // Tratamento padronizado de erros JSON para /api/*
   app.use('/api', (req, res) => {
@@ -153,6 +163,25 @@ async function startServer() {
     console.warn('[Usuários Gaio] Aviso:', err.message);
   }
 
+  // Sincronização inicial do EMA (somente se EMA_API_TOKEN / PAPAGAIO_TOKEN estiver definido no .env)
+  if (env.EMA_API_TOKEN) {
+    try {
+      const emaReport = await emaService.syncEma();
+      if (emaReport.ok) {
+        console.log(
+          `[EMA] Sincronizado: ${emaReport.counts.aprovadasStored} aprovada(s) + ` +
+          `${emaReport.counts.encerradasStored} encerrada(s) (${emaReport.counts.historySnapshots} snapshot(s) de resumo).`
+        );
+      } else if (emaReport.error) {
+        console.warn(`[EMA] Aviso na sincronização inicial: ${emaReport.error}`);
+      }
+    } catch (err) {
+      console.warn('[EMA] Aviso:', err.message);
+    }
+  } else {
+    console.log('[EMA] Integração pronta. Defina EMA_API_TOKEN (ou PAPAGAIO_TOKEN) no .env para ativar a coleta automática.');
+  }
+
   // Agendamento periódico de ingestão (padrão: a cada 5 minutos)
   if (env.INGEST_INTERVAL_SECONDS > 0) {
     const intervalMs = env.INGEST_INTERVAL_SECONDS * 1000;
@@ -161,6 +190,13 @@ async function startServer() {
         await ingestionService.syncExternalTelemetry(app.locals.getRuntimeStats());
       } catch (err) {
         console.warn('[Ingestão Agendada] Falha:', err.message);
+      }
+      if (env.EMA_API_TOKEN) {
+        try {
+          await emaService.syncEma();
+        } catch (err) {
+          console.warn('[EMA Agendado] Falha:', err.message);
+        }
       }
     }, intervalMs);
     timer.unref();

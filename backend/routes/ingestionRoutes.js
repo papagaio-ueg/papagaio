@@ -1,6 +1,7 @@
 const express = require('express');
 const ingestionService = require('../services/ingestionService');
 const gaioUsersService = require('../services/gaioUsersService');
+const emaService = require('../services/emaService');
 const { listAvailableAdapters } = require('../adapters');
 
 const router = express.Router();
@@ -19,6 +20,9 @@ router.post('/sync', async (req, res, next) => {
     } else if (domain === 'gaio-users' || domain === 'users') {
       result = await gaioUsersService.syncGaioUsers();
       result = { ok: true, provider: 'gaio', gaioUsers: result };
+    } else if (domain === 'ema') {
+      const emaResult = await emaService.syncEma();
+      result = { ok: emaResult.ok !== false, provider: 'ema', ema: emaResult };
     } else {
       result = await ingestionService.syncAll(runtimeStats, provider);
       const gaioUsersResult = await gaioUsersService.syncGaioUsers();
@@ -26,6 +30,15 @@ router.post('/sync', async (req, res, next) => {
         total: gaioUsersResult.total,
         status: gaioUsersResult.sync?.status || 'idle'
       };
+      if (emaService.getDashboardData().tokenConfigured) {
+        const emaResult = await emaService.syncEma();
+        result.ema = {
+          ok: emaResult.ok !== false,
+          aprovadas: emaResult.counts?.aprovadasStored || 0,
+          encerradas: emaResult.counts?.encerradasStored || 0,
+          status: emaResult.sync?.status || 'idle'
+        };
+      }
     }
 
     res.json(result);
@@ -87,6 +100,20 @@ router.post('/gaio-tasks', (req, res) => {
   return res.status(201).json({
     ...result,
     message: 'Tarefas do GAIO Bridge ingeridas e persistidas no banco SQLite.'
+  });
+});
+
+router.post('/ema', (req, res) => {
+  const result = emaService.ingestManualEmaJson(req.body);
+  if (!result.ok) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Payload JSON inválido. Envie um objeto contendo "resumo", "aprovadas" e/ou "encerradas" no formato das portas do EMA.'
+    });
+  }
+  return res.status(201).json({
+    ...result,
+    message: 'Dados do EMA ingeridos e persistidos no banco SQLite.'
   });
 });
 
