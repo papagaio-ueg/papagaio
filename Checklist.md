@@ -161,7 +161,7 @@ Status do Projeto: 🟢 **Concluído e Atualizado**
 ---
 
 ## 🔜 Próxima Fase (Integração Oficial com o Ecossistema Gaio & EMA em Produção)
-- [x] Proxy backend e persistência SQLite (`gaio_users` + `gaio_users_history`) para `https://gestorgaio.com.br/api/admin/daniel-tab/users` via `GET /api/gaio/users`, `GET|POST /api/gaio/users/sync` e `POST /api/ingest/gaio-users`
+- [x] Proxy backend e persistência SQLite (`gaio_users` + `gaio_users_history`) integrados ao **GAIO SSO Bridge** (`https://gestorgaio.com.br/api/sso/bridge/papagaio` com header `X-GAIO-KEY`) via `GET /api/gaio/users`, `GET|POST /api/gaio/users/sync` e `POST /api/ingest/gaio-users`
 - [x] Exibição da lista de todos os nomes (`"nome"`) dos usuários abaixo do gráfico de consumo de memória/CPU no `dashboard.html`
 - [x] Integração oficial com o **GAIO SSO Bridge** (`https://gestorgaio.com.br/api/sso/bridge/papagaio` com header `X-GAIO-KEY`) em `gaioApiAdapter.js`, `ingestionService.js`, `kanbanService.js` e `gaioRoutes.js`, com migrações idempotentes em `kanban_tasks`, histórico em `gaio_tasks_history`, ingestão manual `POST /api/ingest/gaio-tasks` e explorador de tarefas com filtros por projeto/status/busca na aba **Fluxo Kanban**
 - [x] Documentação consolidada (`context.md`, `README.md`, `Checklist.md`) e backlog de tasks Kanban da integração exportado em `tasks_gaio_integracao.txt`

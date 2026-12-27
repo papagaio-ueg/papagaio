@@ -1524,14 +1524,20 @@
       if (u.professor) roleBadges.push('<span class="gaio-role-badge role-prof">Professor</span>');
       if (u.isGlobalManager) roleBadges.push('<span class="gaio-role-badge role-mgr">Gestor</span>');
       if (u.abaDanielAccess) roleBadges.push('<span class="gaio-role-badge">Aba Daniel</span>');
+      if (u.tasksCount > 0) roleBadges.push(`<span class="gaio-role-badge">${Number(u.tasksCount).toLocaleString('pt-BR')} tarefa(s)</span>`);
+
+      const emailSub = u.email && u.email !== u.nome
+        ? `<span title="${escapeHtml(u.email)}">${escapeHtml(u.email)}</span>`
+        : '';
 
       return `
         <div class="gaio-user-name-item" role="listitem">
           <div class="gaio-user-avatar" aria-hidden="true">${escapeHtml(getUserInitials(u.nome))}</div>
           <div class="gaio-user-info">
-            <span class="gaio-user-nome" title="${escapeHtml(u.nome)}">${escapeHtml(u.nome)}</span>
+            <span class="gaio-user-nome" title="${escapeHtml(u.email || u.nome)}">${escapeHtml(u.nome)}</span>
             <div class="gaio-user-meta">
               <span>#${escapeHtml(u.id)}</span>
+              ${emailSub}
               ${roleBadges.join('')}
             </div>
           </div>
@@ -1558,7 +1564,7 @@
       gaioUsersSyncBadge.className = 'ingestion-status-pill';
       if (sync.status === 'success') {
         gaioUsersSyncBadge.classList.add('status-success');
-        gaioUsersSyncBadge.textContent = 'Sincronizado (API)';
+        gaioUsersSyncBadge.textContent = 'Sincronizado (GAIO Bridge)';
       } else if (sync.status === 'manual_ingest') {
         gaioUsersSyncBadge.classList.add('status-success');
         gaioUsersSyncBadge.textContent = 'JSON Persistido';

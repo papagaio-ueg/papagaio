@@ -149,23 +149,33 @@ function persistGaioUsers(rawUsers, sourceUrl, meta = {}) {
 function getStoredGaioUsersPayload() {
   const db = getDb();
   const rows = db.prepare(`
-    SELECT id, nome, email, professor, is_global_manager, aba_daniel_access, source_url, first_seen_at, last_seen_at
+    SELECT id, nome, email, professor, is_global_manager, aba_daniel_access, raw_json, source_url, first_seen_at, last_seen_at
     FROM gaio_users
     WHERE active = 1
     ORDER BY id ASC
   `).all();
 
-  const users = rows.map((r) => ({
-    id: r.id,
-    nome: r.nome,
-    email: r.email,
-    professor: Boolean(r.professor),
-    isGlobalManager: Boolean(r.is_global_manager),
-    abaDanielAccess: Boolean(r.aba_daniel_access),
-    sourceUrl: r.source_url,
-    firstSeenAt: r.first_seen_at,
-    lastSeenAt: r.last_seen_at
-  }));
+  const users = rows.map((r) => {
+    let extra = {};
+    try {
+      extra = r.raw_json ? JSON.parse(r.raw_json) : {};
+    } catch (_err) {
+      extra = {};
+    }
+    return {
+      id: r.id,
+      nome: r.nome,
+      email: r.email,
+      professor: Boolean(r.professor),
+      isGlobalManager: Boolean(r.is_global_manager),
+      abaDanielAccess: Boolean(r.aba_daniel_access),
+      tasksCount: Number(extra.tasksCount || 0),
+      doneCount: Number(extra.doneCount || 0),
+      sourceUrl: r.source_url,
+      firstSeenAt: r.first_seen_at,
+      lastSeenAt: r.last_seen_at
+    };
+  });
 
   const historyMeta = db.prepare(`
     SELECT COUNT(*) AS snapshotsCount, MAX(recorded_at) AS lastRecordedAt
@@ -205,8 +215,9 @@ async function syncGaioUsers(options = {}) {
   const nowIso = new Date().toISOString();
 
   try {
-    const result = await gaioApiAdapter.fetchDanielTabUsers({
-      url: options.url || env.GAIO_USERS_API_URL,
+    const result = await gaioApiAdapter.fetchGaioUsers({
+      url: options.url || env.GAIO_USERS_API_URL || env.GAIO_BRIDGE_URL,
+      gaioKey: options.gaioKey || env.GAIO_SSO_KEY,
       sessionCookie: options.sessionCookie || runtimeAuth.sessionCookie,
       bearerToken: options.bearerToken || runtimeAuth.bearerToken
     });

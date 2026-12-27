@@ -17,8 +17,9 @@
       return global.PAPAGAIO_API_BASE.replace(/\/$/, '');
     }
     if (global.location && global.location.protocol && global.location.protocol.startsWith('http')) {
-      // Se estiver rodando na mesma origem do Express (ex: localhost:3000), usa rota relativa
-      if (global.location.port === '3000' || global.location.port === '') {
+      // Quando servido pelo próprio Express (em qualquer porta), usa rota relativa; mantém localhost:3000 para Live Server
+      const liveServerPorts = ['5500', '5501', '5502'];
+      if (!liveServerPorts.includes(global.location.port)) {
         return '/api';
       }
     }

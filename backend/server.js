@@ -127,19 +127,77 @@ function createApp() {
   return app;
 }
 
+async function probeExistingPapagaio(port) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1200);
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/health`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' }
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    return Boolean(data && data.service === 'PAPAGaio Backend API');
+  } catch (_err) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function tryListen(app, port) {
+  return new Promise((resolve, reject) => {
+    const server = app.listen(port);
+    const onError = (err) => {
+      server.removeListener('listening', onListening);
+      reject(err);
+    };
+    const onListening = () => {
+      server.removeListener('error', onError);
+      resolve(server);
+    };
+    server.once('error', onError);
+    server.once('listening', onListening);
+  });
+}
+
+async function listenWithFallback(app, basePort, maxAttempts = 10) {
+  for (let offset = 0; offset < maxAttempts; offset += 1) {
+    const candidatePort = basePort + offset;
+    try {
+      const server = await tryListen(app, candidatePort);
+      return { server, port: candidatePort };
+    } catch (err) {
+      if (err && err.code === 'EADDRINUSE' && offset < maxAttempts - 1) {
+        if (offset === 0) {
+          const isPapagaio = await probeExistingPapagaio(candidatePort);
+          console.warn(
+            isPapagaio
+              ? `[Servidor] Porta ${candidatePort} já está em uso por outra instância do PAPAGaio. Iniciando em ${candidatePort + 1}...`
+              : `[Servidor] Porta ${candidatePort} já está em uso por outro processo. Tentando porta ${candidatePort + 1}...`
+          );
+        }
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error(`Nenhuma porta disponível entre ${basePort} e ${basePort + maxAttempts - 1}.`);
+}
+
 async function startServer() {
   const app = createApp();
 
-  const server = app.listen(env.PORT, () => {
-    console.log('');
-    console.log('🦜 ======================================================');
-    console.log(`   PAPAGaio Backend & Frontend rodando em http://localhost:${env.PORT}`);
-    console.log(`   Provedor de APIs ativo : ${env.DATA_PROVIDER.toUpperCase()}`);
-    console.log(`   Banco SQLite local     : ${env.SQLITE_PATH}`);
-    console.log(`   Conta demo             : aluno@ueg.br / 123456`);
-    console.log('   ======================================================');
-    console.log('');
-  });
+  const { server, port: activePort } = await listenWithFallback(app, env.PORT);
+
+  console.log('');
+  console.log('🦜 ======================================================');
+  console.log(`   PAPAGaio Backend & Frontend rodando em http://localhost:${activePort}`);
+  console.log(`   Provedor de APIs ativo : ${env.DATA_PROVIDER.toUpperCase()}`);
+  console.log(`   Banco SQLite local     : ${env.SQLITE_PATH}`);
+  console.log(`   Conta demo             : aluno@ueg.br / 123456`);
+  console.log('   ======================================================');
+  console.log('');
 
   // Primeira ingestão automática ao iniciar o backend (popula Kanban real e 1ª leitura live)
   try {
@@ -206,7 +264,10 @@ async function startServer() {
 }
 
 if (require.main === module) {
-  startServer();
+  startServer().catch((err) => {
+    console.error(`[PAPAGaio] Falha ao iniciar servidor: ${err.message}`);
+    process.exit(1);
+  });
 }
 
-module.exports = { createApp, startServer };
+module.exports = { createApp, startServer, listenWithFallback };

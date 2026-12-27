@@ -177,24 +177,76 @@ function normalizeBridgeTask(item, nowIso, idx = 0, source = 'gaio-bridge') {
   };
 }
 
+function extractUsersFromBridgeTasks(rawTasks) {
+  const byEmail = new Map();
+
+  for (const item of rawTasks) {
+    if (!item || typeof item !== 'object') continue;
+    const rawEmail = String(item.usuarioResponsavel || '').trim();
+    if (!rawEmail) continue;
+
+    const key = rawEmail.toLowerCase();
+    if (!byEmail.has(key)) {
+      const localName = rawEmail.includes('@') ? rawEmail.split('@')[0] : rawEmail;
+      byEmail.set(key, {
+        nome: localName,
+        email: rawEmail,
+        professor: false,
+        isGlobalManager: key.startsWith('admin@'),
+        abaDanielAccess: false,
+        tasksCount: 0,
+        doneCount: 0
+      });
+    }
+
+    const entry = byEmail.get(key);
+    entry.tasksCount += 1;
+    if (mapGaioStatus(item.status, item.progresso) === 'done') {
+      entry.doneCount += 1;
+    }
+  }
+
+  return Array.from(byEmail.values())
+    .sort((a, b) => (b.tasksCount - a.tasksCount) || a.nome.localeCompare(b.nome))
+    .map((u, idx) => ({
+      id: idx + 1,
+      ...u
+    }));
+}
+
 const gaioApiAdapter = {
   name: 'gaio',
   description: 'Adapter oficial das APIs do Ecossistema Gaio (UEG)',
 
-  async fetchDanielTabUsers(options = {}) {
-    const targetUrl = options.url || env.GAIO_USERS_API_URL;
-    const { data, latencyMs, url, status } = await gaioFetch(targetUrl, options);
+  async fetchGaioUsers(options = {}) {
+    const targetUrl = options.url || env.GAIO_USERS_API_URL || env.GAIO_BRIDGE_URL;
+    const gaioKey = (options.gaioKey || env.GAIO_SSO_KEY || '').trim();
+    const { data, latencyMs, url, status } = await gaioFetch(targetUrl, {
+      ...options,
+      ...(gaioKey ? { gaioKey } : {})
+    });
 
     const rawList = Array.isArray(data)
       ? data
       : (data && (data.users || data.items || data.content || data.data)) || [];
 
+    const list = Array.isArray(rawList) ? rawList : [];
+    const looksLikeBridgeTasks =
+      (data && data.entity === 'TAREFAS') ||
+      list.some((item) => item && typeof item === 'object' && 'usuarioResponsavel' in item && !('nome' in item));
+
+    const users = looksLikeBridgeTasks ? extractUsersFromBridgeTasks(list) : list;
+
     return {
-      users: Array.isArray(rawList) ? rawList : [],
+      users,
       latencyMs,
       url,
       status
     };
+  },
+
+  async fetchDanielTabUsers(options = {}) {
+    return this.fetchGaioUsers(options);
   },
 
   async fetchTelemetrySnapshot() {
