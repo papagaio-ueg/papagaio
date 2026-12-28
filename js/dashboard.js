@@ -854,21 +854,24 @@
   }
 
   // ==========================================================================
-  // ALTERNADOR DE VISÕES (TELEMETRIA VS KANBAN VS EMA)
+  // ALTERNADOR DE VISÕES (TELEMETRIA VS KANBAN VS EMA VS SABIÁ)
   // ==========================================================================
   const btnTabTelemetry = document.getElementById('btnTabTelemetry');
   const btnTabKanban = document.getElementById('btnTabKanban');
   const btnTabEma = document.getElementById('btnTabEma');
+  const btnTabSabia = document.getElementById('btnTabSabia');
   const viewTelemetry = document.getElementById('viewTelemetry');
   const viewKanban = document.getElementById('viewKanban');
   const viewEma = document.getElementById('viewEma');
+  const viewSabia = document.getElementById('viewSabia');
 
   function switchDashboardView(targetView) {
-    const normalized = targetView === 'kanban' || targetView === 'ema' ? targetView : 'telemetry';
+    const normalized = ['kanban', 'ema', 'sabia'].includes(targetView) ? targetView : 'telemetry';
     const tabs = [
       { key: 'telemetry', btn: btnTabTelemetry, panel: viewTelemetry },
       { key: 'kanban', btn: btnTabKanban, panel: viewKanban },
-      { key: 'ema', btn: btnTabEma, panel: viewEma }
+      { key: 'ema', btn: btnTabEma, panel: viewEma },
+      { key: 'sabia', btn: btnTabSabia, panel: viewSabia }
     ];
 
     tabs.forEach(({ key, btn, panel }) => {
@@ -888,6 +891,8 @@
       loadKanbanData();
     } else if (normalized === 'ema') {
       loadEmaDashboard();
+    } else if (normalized === 'sabia') {
+      loadSabiaDashboard();
     } else if (window.telemetryChartInstance) {
       setTimeout(() => window.telemetryChartInstance.resize(), 60);
     }
@@ -896,6 +901,7 @@
   if (btnTabTelemetry) btnTabTelemetry.addEventListener('click', () => switchDashboardView('telemetry'));
   if (btnTabKanban) btnTabKanban.addEventListener('click', () => switchDashboardView('kanban'));
   if (btnTabEma) btnTabEma.addEventListener('click', () => switchDashboardView('ema'));
+  if (btnTabSabia) btnTabSabia.addEventListener('click', () => switchDashboardView('sabia'));
 
   // ==========================================================================
   // MÓDULO DE TELEMETRIA & INGESTÃO DE DADOS (BACKEND SQLITE + APIS PÚBLICAS)
@@ -2330,6 +2336,515 @@
   }
 
   // ==========================================================================
+  // MÓDULO SABIÁ (CONTRATO DE MONITORAMENTO 1.0.0 — VIA BACKEND /api/sabia/*)
+  // ==========================================================================
+  const sabiaHealthBadge = document.getElementById('sabiaHealthBadge');
+  const sabiaVersionBadge = document.getElementById('sabiaVersionBadge');
+  const sabiaLatencyBadge = document.getElementById('sabiaLatencyBadge');
+  const sabiaSyncBadge = document.getElementById('sabiaSyncBadge');
+  const btnSyncSabia = document.getElementById('btnSyncSabia');
+  const sabiaStatusBanner = document.getElementById('sabiaStatusBanner');
+
+  const sabiaMetaCheckedAt = document.getElementById('sabiaMetaCheckedAt');
+  const sabiaMetaColetadoEm = document.getElementById('sabiaMetaColetadoEm');
+  const sabiaMetaPrimeiroEvento = document.getElementById('sabiaMetaPrimeiroEvento');
+  const sabiaMetaSnapshotsCount = document.getElementById('sabiaMetaSnapshotsCount');
+  const sabiaMetaChecksCount = document.getElementById('sabiaMetaChecksCount');
+
+  const sabiaTotUsuarios = document.getElementById('sabiaTotUsuarios');
+  const sabiaTotHabilitadas = document.getElementById('sabiaTotHabilitadas');
+  const sabiaTotSessao = document.getElementById('sabiaTotSessao');
+  const sabiaTotProjetos = document.getElementById('sabiaTotProjetos');
+  const sabiaTotItensAtivos = document.getElementById('sabiaTotItensAtivos');
+  const sabiaTotItensArquivados = document.getElementById('sabiaTotItensArquivados');
+  const sabiaTotVersoes = document.getElementById('sabiaTotVersoes');
+  const sabiaTotVinculos = document.getElementById('sabiaTotVinculos');
+
+  const sabiaRollingWindowsBody = document.getElementById('sabiaRollingWindowsBody');
+  const sabiaImportsTotalBadge = document.getElementById('sabiaImportsTotalBadge');
+  const sabiaJvmUptimeBadge = document.getElementById('sabiaJvmUptimeBadge');
+  const sabiaHttpTotalReq = document.getElementById('sabiaHttpTotalReq');
+  const sabiaHttpInicio = document.getElementById('sabiaHttpInicio');
+  const sabiaHttpTempoTotal = document.getElementById('sabiaHttpTempoTotal');
+  const sabiaHttpAvgDelta = document.getElementById('sabiaHttpAvgDelta');
+  const sabiaHttpRestarts = document.getElementById('sabiaHttpRestarts');
+
+  const sabiaStorageModoBadge = document.getElementById('sabiaStorageModoBadge');
+  const sabiaStorageQuotaText = document.getElementById('sabiaStorageQuotaText');
+  const sabiaStorageBarFill = document.getElementById('sabiaStorageBarFill');
+  const sabiaStorageUsado = document.getElementById('sabiaStorageUsado');
+  const sabiaStorageReservado = document.getElementById('sabiaStorageReservado');
+  const sabiaStorageLegado = document.getElementById('sabiaStorageLegado');
+  const sabiaObjDedup = document.getElementById('sabiaObjDedup');
+  const sabiaObjUnicos = document.getElementById('sabiaObjUnicos');
+  const sabiaObjGzip = document.getElementById('sabiaObjGzip');
+  const sabiaObjZstd = document.getElementById('sabiaObjZstd');
+
+  const sabiaR2MesBadge = document.getElementById('sabiaR2MesBadge');
+  const sabiaR2Content = document.getElementById('sabiaR2Content');
+  const sabiaR2EmptyNote = document.getElementById('sabiaR2EmptyNote');
+  const sabiaR2ClassAText = document.getElementById('sabiaR2ClassAText');
+  const sabiaR2ClassABar = document.getElementById('sabiaR2ClassABar');
+  const sabiaR2ClassBText = document.getElementById('sabiaR2ClassBText');
+  const sabiaR2ClassBBar = document.getElementById('sabiaR2ClassBBar');
+
+  let sabiaImportsChart = null;
+  let sabiaHttpStatusChart = null;
+  let sabiaLatencyChart = null;
+
+  function formatLogicalBytes(bytes) {
+    if (bytes === null || bytes === undefined || !Number.isFinite(Number(bytes))) return '--';
+    const num = Number(bytes);
+    if (num === 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const idx = Math.min(units.length - 1, Math.floor(Math.log(Math.abs(num)) / Math.log(1024)));
+    const val = num / Math.pow(1024, idx);
+    return `${val.toFixed(idx === 0 ? 0 : 2).replace('.', ',')} ${units[idx]}`;
+  }
+
+  function formatUptimeSeconds(totalSeconds) {
+    if (totalSeconds === null || totalSeconds === undefined || !Number.isFinite(Number(totalSeconds))) return '--';
+    let s = Math.max(0, Math.floor(Number(totalSeconds)));
+    const d = Math.floor(s / 86400);
+    s %= 86400;
+    const h = Math.floor(s / 3600);
+    s %= 3600;
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    if (d > 0) return `${d}d ${h}h ${m}m`;
+    if (h > 0) return `${h}h ${m}m ${sec}s`;
+    if (m > 0) return `${m}m ${sec}s`;
+    return `${sec}s`;
+  }
+
+  function renderSabiaCharts(payload) {
+    const m = payload.metrics;
+    const analytics = payload.analytics || {};
+
+    // 1. Importações por estado (Doughnut)
+    const impCanvas = document.getElementById('sabiaImportsChart');
+    if (impCanvas) {
+      const imp = m?.importacoes || { pendentes: 0, processando: 0, concluidas: 0, recusadas: 0, falhas_temporarias: 0 };
+      const impValues = [
+        imp.pendentes || 0,
+        imp.processando || 0,
+        imp.concluidas || 0,
+        imp.recusadas || 0,
+        imp.falhas_temporarias || 0
+      ];
+      if (sabiaImportsChart) {
+        sabiaImportsChart.data.datasets[0].data = impValues;
+        sabiaImportsChart.update();
+      } else {
+        sabiaImportsChart = new Chart(impCanvas, {
+          type: 'doughnut',
+          data: {
+            labels: ['Pendentes', 'Processando', 'Concluídas', 'Recusadas', 'Falhas Temporárias'],
+            datasets: [{
+              data: impValues,
+              backgroundColor: ['#60A5FA', '#A855F7', '#10B981', '#EF4444', '#F59E0B'],
+              borderColor: '#162032',
+              borderWidth: 2,
+              hoverOffset: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { color: '#CBD5E1', boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // 2. Classes de resposta HTTP da JVM (Bar)
+    const httpCanvas = document.getElementById('sabiaHttpStatusChart');
+    if (httpCanvas) {
+      const h = m?.http || { respostas_2xx: 0, respostas_3xx: 0, respostas_4xx: 0, respostas_5xx: 0, respostas_outros: 0 };
+      const httpValues = [
+        h.respostas_2xx || 0,
+        h.respostas_3xx || 0,
+        h.respostas_4xx || 0,
+        h.respostas_5xx || 0,
+        h.respostas_outros || 0
+      ];
+      if (sabiaHttpStatusChart) {
+        sabiaHttpStatusChart.data.datasets[0].data = httpValues;
+        sabiaHttpStatusChart.update();
+      } else {
+        sabiaHttpStatusChart = new Chart(httpCanvas, {
+          type: 'bar',
+          data: {
+            labels: ['2xx (Sucesso)', '3xx (Redir.)', '4xx (Cliente)', '5xx (Servidor)', 'Outros'],
+            datasets: [{
+              label: 'Respostas HTTP (JVM atual)',
+              data: httpValues,
+              backgroundColor: ['#10B981', '#38BDF8', '#F59E0B', '#EF4444', '#94A3B8'],
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: { color: '#94A3B8', precision: 0 },
+                grid: { color: 'rgba(255,255,255,0.06)' }
+              },
+              x: {
+                ticks: { color: '#CBD5E1', font: { weight: '600' } },
+                grid: { display: false }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // 3. Latência Fim a Fim (Papagaio) vs Processamento Interno Médio (mesma JVM)
+    const latCanvas = document.getElementById('sabiaLatencyChart');
+    if (latCanvas) {
+      const jvmSeries = Array.isArray(analytics.jvmSeries) ? analytics.jvmSeries : [];
+      const healthLat = Array.isArray(analytics.latencyHistory) ? analytics.latencyHistory : [];
+
+      const useJvmTimeline = jvmSeries.length > 0;
+      const labels = useJvmTimeline
+        ? jvmSeries.map(pt => {
+            const d = new Date(pt.coletadoEm);
+            const t = Number.isNaN(d.getTime()) ? pt.coletadoEm : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            return pt.jvmRestarted ? `${t} (↻JVM)` : t;
+          })
+        : healthLat.map(pt => {
+            const d = new Date(pt.checkedAt);
+            return Number.isNaN(d.getTime()) ? pt.checkedAt : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          });
+
+      const papagaioLatSeries = useJvmTimeline
+        ? jvmSeries.map(pt => pt.papagaioLatencyMs)
+        : healthLat.map(pt => pt.saudeLatencyMs);
+
+      const jvmInternalSeries = useJvmTimeline
+        ? jvmSeries.map(pt => pt.avgProcessingMs)
+        : healthLat.map(() => null);
+
+      if (sabiaLatencyChart) {
+        sabiaLatencyChart.data.labels = labels;
+        sabiaLatencyChart.data.datasets[0].data = papagaioLatSeries;
+        sabiaLatencyChart.data.datasets[1].data = jvmInternalSeries;
+        sabiaLatencyChart.update();
+      } else {
+        sabiaLatencyChart = new Chart(latCanvas, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Latência Fim a Fim — Papagaio (ms)',
+                data: papagaioLatSeries,
+                borderColor: '#00E5FF',
+                backgroundColor: 'rgba(0, 229, 255, 0.14)',
+                borderWidth: 2.5,
+                tension: 0.3,
+                fill: true,
+                pointRadius: 3
+              },
+              {
+                label: 'Proc. Interno Médio — Δ mesma JVM (ms/req)',
+                data: jvmInternalSeries,
+                borderColor: '#A855F7',
+                backgroundColor: 'rgba(168, 85, 247, 0.12)',
+                borderWidth: 2.5,
+                tension: 0.25,
+                spanGaps: false,
+                fill: false,
+                pointRadius: 4
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { color: '#CBD5E1', boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
+              }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: { color: '#94A3B8', callback: (v) => `${v} ms` },
+                grid: { color: 'rgba(255,255,255,0.06)' }
+              },
+              x: {
+                ticks: { color: '#CBD5E1', maxTicksLimit: 10 },
+                grid: { color: 'rgba(255,255,255,0.04)' }
+              }
+            }
+          }
+        });
+      }
+    }
+  }
+
+  function applySabiaDashboardPayload(payload) {
+    if (!payload) return;
+
+    const health = payload.health || {};
+    const m = payload.metrics || null;
+    const analytics = payload.analytics || {};
+    const counts = payload.counts || {};
+    const sync = payload.sync || {};
+
+    // Header badges (saúde e versão públicos)
+    if (sabiaHealthBadge) {
+      sabiaHealthBadge.className = 'ingestion-status-pill';
+      if (health.status === 'ok') {
+        sabiaHealthBadge.classList.add('status-success');
+        sabiaHealthBadge.textContent = 'Saúde: OK';
+      } else if (health.status === 'desconhecido') {
+        sabiaHealthBadge.classList.add('status-fallback');
+        sabiaHealthBadge.textContent = 'Saúde: Aguardando';
+      } else {
+        sabiaHealthBadge.classList.add('status-error');
+        sabiaHealthBadge.textContent = `Saúde: Indisponível${health.httpStatus ? ` (${health.httpStatus})` : ''}`;
+      }
+    }
+
+    if (sabiaVersionBadge) {
+      const ver = health.versao || m?.versao;
+      const rev = health.revisao || payload.metricsMeta?.revisao;
+      sabiaVersionBadge.textContent = ver
+        ? `Sabiá v${ver}${rev ? ` • ${rev}` : ''}`
+        : 'Versão indisponível';
+    }
+
+    if (sabiaLatencyBadge) {
+      const lat = health.latencyMs || analytics.avgPapagaioSaudeLatencyMs;
+      sabiaLatencyBadge.textContent = lat ? `Latência: ${lat} ms` : 'Latência: --';
+    }
+
+    if (sabiaSyncBadge) {
+      sabiaSyncBadge.className = 'ingestion-status-pill';
+      if (sync.status === 'success') {
+        sabiaSyncBadge.classList.add('status-success');
+        sabiaSyncBadge.textContent = sync.deduplicatedLastRun ? 'Métricas OK (Cache)' : 'Métricas Sincronizadas';
+      } else if (sync.status === 'manual_ingest') {
+        sabiaSyncBadge.classList.add('status-success');
+        sabiaSyncBadge.textContent = 'JSON Persistido';
+      } else if (!payload.tokenConfigured || sync.status === 'unconfigured') {
+        sabiaSyncBadge.classList.add('status-fallback');
+        sabiaSyncBadge.textContent = 'Token Pendente (.env)';
+      } else if (sync.status === 'auth_error') {
+        sabiaSyncBadge.classList.add('status-error');
+        sabiaSyncBadge.textContent = 'Token Inválido (401)';
+      } else if (sync.status === 'service_unavailable') {
+        sabiaSyncBadge.classList.add('status-fallback');
+        sabiaSyncBadge.textContent = 'Coleta Desatualizada (503)';
+      } else if (sync.stale || sync.status === 'error') {
+        sabiaSyncBadge.classList.add('status-error');
+        sabiaSyncBadge.textContent = 'Coleta Desatualizada';
+      } else {
+        sabiaSyncBadge.classList.add('status-fallback');
+        sabiaSyncBadge.textContent = payload.hasMetrics ? 'Cache SQLite' : 'Pronto';
+      }
+    }
+
+    // Banner informativo / erro preservando última coleta válida (Regra 8)
+    if (sabiaStatusBanner) {
+      if (!payload.tokenConfigured && sync.status !== 'manual_ingest') {
+        sabiaStatusBanner.classList.remove('hidden');
+        sabiaStatusBanner.innerHTML = `
+          <strong>Saúde e versão já monitoradas publicamente em <code>${escapeHtml(payload.sourceUrl)}</code>.</strong>
+          Para coletar <code>/api/v1/papagaio/metricas</code>, defina <code>SABIA_PAPAGAIO_TOKEN</code> (64 caracteres hex) no arquivo <code>.env</code> do backend e reinicie o servidor.
+          Por segurança, o token do Sabiá nunca é enviado ao navegador nem versionado no Git.
+        `;
+      } else if (sync.error && (sync.stale || ['auth_error', 'service_unavailable', 'error'].includes(sync.status))) {
+        const errTime = sync.lastErrorAt ? ` às ${formatUtcToLocal(sync.lastErrorAt)}` : '';
+        sabiaStatusBanner.classList.remove('hidden');
+        sabiaStatusBanner.innerHTML = `
+          <strong>Coleta de métricas desatualizada${sync.httpStatus ? ` (HTTP ${escapeHtml(sync.httpStatus)})` : ''}${escapeHtml(errTime)}:</strong>
+          ${escapeHtml(sync.error)}
+          ${payload.hasMetrics ? ' <strong>Última coleta válida preservada sem zerar indicadores.</strong>' : ''}
+        `;
+      } else {
+        sabiaStatusBanner.classList.add('hidden');
+        sabiaStatusBanner.textContent = '';
+      }
+    }
+
+    // Faixa de metadados
+    if (sabiaMetaCheckedAt) sabiaMetaCheckedAt.textContent = formatUtcToLocal(health.checkedAt);
+    if (sabiaMetaColetadoEm) sabiaMetaColetadoEm.textContent = formatUtcToLocal(m?.coletado_em);
+    if (sabiaMetaPrimeiroEvento) {
+      sabiaMetaPrimeiroEvento.textContent = m
+        ? (m.primeiro_evento_uso_em ? formatUtcToLocal(m.primeiro_evento_uso_em) : 'Nenhum evento registrado ainda')
+        : '--';
+    }
+    if (sabiaMetaSnapshotsCount) sabiaMetaSnapshotsCount.textContent = Number(counts.snapshotsStored || 0).toLocaleString('pt-BR');
+    if (sabiaMetaChecksCount) sabiaMetaChecksCount.textContent = Number(counts.healthChecksStored || 0).toLocaleString('pt-BR');
+
+    // Se houver métricas válidas (inclusive preservadas após erro), renderiza tudo
+    if (m) {
+      const t = m.totais || {};
+      if (sabiaTotUsuarios) sabiaTotUsuarios.textContent = Number(t.usuarios_cadastrados || 0).toLocaleString('pt-BR');
+      if (sabiaTotHabilitadas) sabiaTotHabilitadas.textContent = Number(t.contas_habilitadas || 0).toLocaleString('pt-BR');
+      if (sabiaTotSessao) sabiaTotSessao.textContent = Number(t.usuarios_com_sessao || 0).toLocaleString('pt-BR');
+      if (sabiaTotProjetos) sabiaTotProjetos.textContent = Number(t.projetos_habilitados || 0).toLocaleString('pt-BR');
+      if (sabiaTotItensAtivos) sabiaTotItensAtivos.textContent = Number(t.itens_ativos || 0).toLocaleString('pt-BR');
+      if (sabiaTotItensArquivados) sabiaTotItensArquivados.textContent = Number(t.itens_arquivados || 0).toLocaleString('pt-BR');
+      if (sabiaTotVersoes) sabiaTotVersoes.textContent = Number(t.versoes || 0).toLocaleString('pt-BR');
+      if (sabiaTotVinculos) sabiaTotVinculos.textContent = Number(t.vinculos || 0).toLocaleString('pt-BR');
+
+      // Janelas móveis 24h vs 30d
+      if (sabiaRollingWindowsBody) {
+        const w24 = m.ultimas_24h || {};
+        const w30 = m.ultimos_30d || {};
+        const rows = [
+          { label: 'Logins', k: 'logins', note: 'Sessões abertas com sucesso (incl. SSO, desde v1.7.0)' },
+          { label: 'Usuários distintos com login', k: 'usuarios_com_login', note: 'Contas distintas com login no intervalo (desde v1.7.0)' },
+          { label: 'Versões criadas', k: 'versoes_criadas', note: 'Eventos de criação de versões (inclusive importações)' },
+          { label: 'Downloads preparados', k: 'downloads_preparados', note: 'Integridade verificada (não confirma recebimento)' },
+          { label: 'Importações concluídas', k: 'importacoes_concluidas', note: 'Conclusões de importação na janela móvel' },
+          { label: 'Vínculos criados', k: 'vinculos_criados', note: 'Novos vínculos entre versões e tarefas' }
+        ];
+        sabiaRollingWindowsBody.innerHTML = rows.map(r => `
+          <tr>
+            <td style="font-weight: 700; color: #FFFFFF;">${escapeHtml(r.label)}</td>
+            <td style="font-weight: 800; color: #00E5FF;">${Number(w24[r.k] || 0).toLocaleString('pt-BR')}</td>
+            <td style="font-weight: 800; color: #6EE7B7;">${Number(w30[r.k] || 0).toLocaleString('pt-BR')}</td>
+            <td style="font-size: 0.78rem; color: var(--text-muted);">${escapeHtml(r.note)}</td>
+          </tr>
+        `).join('');
+      }
+
+      // Importações
+      if (sabiaImportsTotalBadge) {
+        sabiaImportsTotalBadge.textContent = `Total: ${Number(m.importacoes?.total || 0).toLocaleString('pt-BR')}`;
+      }
+
+      // HTTP da JVM
+      const h = m.http || {};
+      if (sabiaJvmUptimeBadge) sabiaJvmUptimeBadge.textContent = `Uptime: ${formatUptimeSeconds(h.uptime_segundos)}`;
+      if (sabiaHttpTotalReq) sabiaHttpTotalReq.textContent = Number(h.requisicoes_total || 0).toLocaleString('pt-BR');
+      if (sabiaHttpInicio) sabiaHttpInicio.textContent = formatUtcToLocal(h.inicio_processo);
+      if (sabiaHttpTempoTotal) sabiaHttpTempoTotal.textContent = `${Number(h.tempo_total_milissegundos || 0).toLocaleString('pt-BR')} ms`;
+      if (sabiaHttpAvgDelta) {
+        sabiaHttpAvgDelta.textContent = analytics.lastIntervalAvgProcessingMs != null
+          ? `${String(analytics.lastIntervalAvgProcessingMs).replace('.', ',')} ms/req (${analytics.lastIntervalDeltaRequests} req)`
+          : (analytics.cumulativeJvmAvgMs != null
+            ? `${String(analytics.cumulativeJvmAvgMs).replace('.', ',')} ms/req (acum. JVM)`
+            : '--');
+      }
+      if (sabiaHttpRestarts) sabiaHttpRestarts.textContent = String(analytics.jvmRestartCount || 0);
+
+      // Armazenamento lógico & objetos
+      const arm = m.armazenamento || {};
+      const obj = arm.objetos || {};
+      if (sabiaStorageModoBadge) sabiaStorageModoBadge.textContent = `Modo: ${String(arm.modo || '--').toUpperCase()}`;
+
+      const limite = Number(arm.limite || 0);
+      const usado = Number(arm.usado || 0);
+      const pct = limite > 0 ? Math.min(100, Math.round((usado / limite) * 1000) / 10) : 0;
+      if (sabiaStorageQuotaText) {
+        sabiaStorageQuotaText.textContent = limite > 0
+          ? `${formatLogicalBytes(usado)} / ${formatLogicalBytes(limite)} (${String(pct).replace('.', ',')}%)`
+          : `${formatLogicalBytes(usado)} (sem limite configurado)`;
+      }
+      if (sabiaStorageBarFill) sabiaStorageBarFill.style.width = `${limite > 0 ? Math.min(100, pct) : 0}%`;
+      if (sabiaStorageUsado) sabiaStorageUsado.textContent = formatLogicalBytes(usado);
+      if (sabiaStorageReservado) sabiaStorageReservado.textContent = formatLogicalBytes(arm.reservado || 0);
+      if (sabiaStorageLegado) sabiaStorageLegado.textContent = formatLogicalBytes(arm.legado || 0);
+      if (sabiaObjDedup) sabiaObjDedup.textContent = formatLogicalBytes(obj.bytes_duplicados_evitados || 0);
+      if (sabiaObjUnicos) sabiaObjUnicos.textContent = Number(obj.unicos || 0).toLocaleString('pt-BR');
+      if (sabiaObjGzip) sabiaObjGzip.textContent = Number(obj.gzip || 0).toLocaleString('pt-BR');
+      if (sabiaObjZstd) sabiaObjZstd.textContent = Number(obj.zstd || 0).toLocaleString('pt-BR');
+
+      // Operações R2 (condicional quando modo === 's3')
+      const r2 = arm.operacoes_r2 || null;
+      const showR2 = arm.modo === 's3' && Boolean(r2);
+      if (sabiaR2Content) sabiaR2Content.classList.toggle('hidden', !showR2);
+      if (sabiaR2EmptyNote) sabiaR2EmptyNote.classList.toggle('hidden', showR2);
+      if (sabiaR2MesBadge) sabiaR2MesBadge.textContent = showR2 ? `Competência UTC: ${r2.mes}` : `Modo atual: ${String(arm.modo || '--').toUpperCase()}`;
+
+      if (showR2) {
+        const pctA = r2.limite_a > 0 ? Math.min(100, Math.round((r2.a / r2.limite_a) * 1000) / 10) : 0;
+        const pctB = r2.limite_b > 0 ? Math.min(100, Math.round((r2.b / r2.limite_b) * 1000) / 10) : 0;
+        if (sabiaR2ClassAText) {
+          sabiaR2ClassAText.textContent = `${Number(r2.a).toLocaleString('pt-BR')} / ${Number(r2.limite_a).toLocaleString('pt-BR')} (${String(pctA).replace('.', ',')}%)`;
+        }
+        if (sabiaR2ClassABar) sabiaR2ClassABar.style.width = `${pctA}%`;
+        if (sabiaR2ClassBText) {
+          sabiaR2ClassBText.textContent = `${Number(r2.b).toLocaleString('pt-BR')} / ${Number(r2.limite_b).toLocaleString('pt-BR')} (${String(pctB).replace('.', ',')}%)`;
+        }
+        if (sabiaR2ClassBBar) sabiaR2ClassBBar.style.width = `${pctB}%`;
+      }
+    }
+
+    renderSabiaCharts(payload);
+  }
+
+  async function loadSabiaDashboard() {
+    if (!window.PapagaioAPI) return;
+    try {
+      const payload = await window.PapagaioAPI.getSabiaDashboard();
+      applySabiaDashboardPayload(payload);
+    } catch (err) {
+      console.warn('[PAPAGaio] Erro ao carregar painel do Sabiá:', err.message);
+    }
+  }
+
+  if (btnSyncSabia) {
+    btnSyncSabia.addEventListener('click', async () => {
+      if (!window.PapagaioAPI) return;
+      const original = btnSyncSabia.textContent;
+      btnSyncSabia.disabled = true;
+      btnSyncSabia.textContent = '⏳ Coletando Sabiá...';
+      try {
+        const payload = await window.PapagaioAPI.syncSabia(false);
+        applySabiaDashboardPayload(payload);
+        loadIngestionLogs();
+
+        if (payload.ok) {
+          showToast({
+            title: 'Sabiá Sincronizado!',
+            message: payload.deduplicated
+              ? `Saúde OK (${payload.health?.latencyMs || 0}ms) • Coleta em cache já registrada (deduplicada).`
+              : `Saúde OK (${payload.health?.latencyMs || 0}ms) • Novo snapshot salvo (${payload.counts?.snapshotsStored || 0} no histórico).`,
+            type: 'success',
+            duration: 4000
+          });
+        } else {
+          showToast({
+            title: payload.healthOk ? 'Saúde OK • Métricas com Aviso' : 'Sabiá com Aviso',
+            message: payload.error || payload.sync?.error || 'Verifique SABIA_PAPAGAIO_TOKEN no .env do servidor.',
+            type: 'warning',
+            duration: 5000
+          });
+        }
+      } catch (err) {
+        showToast({
+          title: 'Erro ao sincronizar Sabiá',
+          message: err.message || 'Falha de comunicação com o backend.',
+          type: 'error'
+        });
+      } finally {
+        btnSyncSabia.disabled = false;
+        btnSyncSabia.textContent = original;
+      }
+    });
+  }
+
+  // ==========================================================================
   // INICIALIZAÇÃO E POLLING EM TEMPO REAL
   // ==========================================================================
   const savedView = localStorage.getItem('papagaio_active_view') || 'telemetry';
@@ -2340,6 +2855,7 @@
   loadGaioUsers();
   loadKanbanData();
   loadEmaDashboard();
+  loadSabiaDashboard();
   loadIngestionLogs();
 
   // Polling ao vivo no backend (/api/telemetry/realtime) a cada 5 segundos

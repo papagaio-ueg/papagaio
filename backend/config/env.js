@@ -21,7 +21,11 @@ const env = {
   // Integração EMA (https://emma.gestorgaio.com.br) — token exclusivamente no servidor (.env)
   EMA_API_URL: (process.env.EMA_API_URL || 'https://emma.gestorgaio.com.br/api/integracao/papagaio').replace(/\/$/, ''),
   EMA_API_TOKEN: (process.env.EMA_API_TOKEN || process.env.PAPAGAIO_TOKEN || '').trim(),
-  EMA_TIMEOUT_MS: Number(process.env.EMA_TIMEOUT_MS) || 10000
+  EMA_TIMEOUT_MS: Number(process.env.EMA_TIMEOUT_MS) || 10000,
+  // Integração Sabiá (https://sabia.gestorgaio.com.br) — token exclusivamente no servidor (.env)
+  SABIA_API_URL: (process.env.SABIA_API_URL || 'https://sabia.gestorgaio.com.br').replace(/\/$/, ''),
+  SABIA_PAPAGAIO_TOKEN: (process.env.SABIA_PAPAGAIO_TOKEN || process.env.SABIA_API_TOKEN || '').trim(),
+  SABIA_TIMEOUT_MS: Number(process.env.SABIA_TIMEOUT_MS) || 10000
 };
 
 module.exports = env;

@@ -8,6 +8,7 @@ const { listAvailableAdapters } = require('./adapters');
 const ingestionService = require('./services/ingestionService');
 const gaioUsersService = require('./services/gaioUsersService');
 const emaService = require('./services/emaService');
+const sabiaService = require('./services/sabiaService');
 
 const authRoutes = require('./routes/authRoutes');
 const telemetryRoutes = require('./routes/telemetryRoutes');
@@ -15,6 +16,7 @@ const kanbanRoutes = require('./routes/kanbanRoutes');
 const ingestionRoutes = require('./routes/ingestionRoutes');
 const gaioRoutes = require('./routes/gaioRoutes');
 const emaRoutes = require('./routes/emaRoutes');
+const sabiaRoutes = require('./routes/sabiaRoutes');
 
 function createApp() {
   // Inicializa banco SQLite e histórico base
@@ -61,6 +63,8 @@ function createApp() {
     const emaAprovadasCount = db.prepare('SELECT COUNT(*) AS total FROM ema_aprovadas').get().total;
     const emaEncerradasCount = db.prepare('SELECT COUNT(*) AS total FROM ema_encerradas').get().total;
     const emaSnapshotsCount = db.prepare('SELECT COUNT(*) AS total FROM ema_summary_history').get().total;
+    const sabiaSnapshotsCount = db.prepare('SELECT COUNT(*) AS total FROM sabia_metrics_snapshots').get().total;
+    const sabiaChecksCount = db.prepare('SELECT COUNT(*) AS total FROM sabia_health_checks').get().total;
 
     res.json({
       ok: true,
@@ -69,6 +73,7 @@ function createApp() {
       provider: env.DATA_PROVIDER,
       adapters: listAvailableAdapters(),
       emaTokenConfigured: Boolean(env.EMA_API_TOKEN),
+      sabiaTokenConfigured: Boolean(env.SABIA_PAPAGAIO_TOKEN),
       runtime: app.locals.getRuntimeStats(),
       database: {
         engine: 'sqlite (node:sqlite)',
@@ -78,7 +83,9 @@ function createApp() {
         gaioUsers: gaioUsersCount,
         emaAprovadas: emaAprovadasCount,
         emaEncerradas: emaEncerradasCount,
-        emaSummarySnapshots: emaSnapshotsCount
+        emaSummarySnapshots: emaSnapshotsCount,
+        sabiaMetricsSnapshots: sabiaSnapshotsCount,
+        sabiaHealthChecks: sabiaChecksCount
       },
       lastSync: ingestionService.getLastExternalMeta(),
       timestamp: new Date().toISOString()
@@ -92,6 +99,7 @@ function createApp() {
   app.use('/api/ingest', ingestionRoutes);
   app.use('/api/gaio', gaioRoutes);
   app.use('/api/ema', emaRoutes);
+  app.use('/api/sabia', sabiaRoutes);
 
   // Tratamento padronizado de erros JSON para /api/*
   app.use('/api', (req, res) => {
@@ -240,6 +248,32 @@ async function startServer() {
     console.log('[EMA] Integração pronta. Defina EMA_API_TOKEN (ou PAPAGAIO_TOKEN) no .env para ativar a coleta automática.');
   }
 
+  // Sincronização inicial do Sabiá (saúde e versão são públicos; métricas usam SABIA_PAPAGAIO_TOKEN no .env)
+  try {
+    const sabiaReport = await sabiaService.syncSabia({
+      healthOnly: !env.SABIA_PAPAGAIO_TOKEN
+    });
+    const revStr = sabiaReport.health?.revisao ? ` (${sabiaReport.health.revisao})` : '';
+    const verStr = sabiaReport.health?.versao ? `v${sabiaReport.health.versao}${revStr}` : 'versão indisponível';
+    if (env.SABIA_PAPAGAIO_TOKEN) {
+      if (sabiaReport.ok) {
+        console.log(
+          `[Sabiá] Saúde: ${sabiaReport.health?.status} • ${verStr} • ` +
+          `${sabiaReport.counts?.snapshotsStored || 0} snapshot(s) de métricas.`
+        );
+      } else {
+        console.warn(`[Sabiá] Saúde: ${sabiaReport.health?.status} • ${verStr} • Aviso métricas: ${sabiaReport.error}`);
+      }
+    } else {
+      console.log(
+        `[Sabiá] Saúde: ${sabiaReport.health?.status} (${sabiaReport.health?.latencyMs || 0}ms) • ${verStr}. ` +
+        'Defina SABIA_PAPAGAIO_TOKEN no .env para coletar /api/v1/papagaio/metricas.'
+      );
+    }
+  } catch (err) {
+    console.warn('[Sabiá] Aviso na verificação inicial:', err.message);
+  }
+
   // Agendamento periódico de ingestão (padrão: a cada 5 minutos)
   if (env.INGEST_INTERVAL_SECONDS > 0) {
     const intervalMs = env.INGEST_INTERVAL_SECONDS * 1000;
@@ -255,6 +289,11 @@ async function startServer() {
         } catch (err) {
           console.warn('[EMA Agendado] Falha:', err.message);
         }
+      }
+      try {
+        await sabiaService.syncSabia({ healthOnly: !env.SABIA_PAPAGAIO_TOKEN });
+      } catch (err) {
+        console.warn('[Sabiá Agendado] Falha:', err.message);
       }
     }, intervalMs);
     timer.unref();

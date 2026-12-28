@@ -160,11 +160,23 @@ Status do Projeto: 🟢 **Concluído e Atualizado**
 
 ---
 
-## 🔜 Próxima Fase (Integração Oficial com o Ecossistema Gaio & EMA em Produção)
+## 🐦 Fase 10: Integração com o Sabiá (`sabia.gestorgaio.com.br` — Contrato 1.0.0)
+- [x] Variáveis de ambiente seguras exclusivamente no servidor (`SABIA_API_URL`, `SABIA_PAPAGAIO_TOKEN`, `SABIA_TIMEOUT_MS`) em `backend/config/env.js` e `.env.example`
+- [x] Tabelas SQLite `sabia_health_checks` e `sabia_metrics_snapshots` com índice único `UNIQUE(aplicacao, coletado_em)` para deduplicação de coletas em cache
+- [x] Adapter `backend/adapters/sabiaApiAdapter.js` para `/api/v1/saude`, `/api/v1/versao` (públicos) e `/api/v1/papagaio/metricas` (`Authorization: Bearer`), com timeout de 10s e retentativa progressiva em `503`/rede
+- [x] Serviço `backend/services/sabiaService.js` com preservação da última coleta válida em `401`/`503` (sem zerar dados), detecção de reinício da JVM via `http.inicio_processo`, cálculo de processamento interno médio apenas entre coletas consecutivas da mesma JVM e ingestão manual `POST /api/ingest/sabia`
+- [x] Rotas REST `backend/routes/sabiaRoutes.js` (`/api/sabia/dashboard`, `/health`, `/history`, `/sync`), indicadores no `/api/health` e coleta periódica de 5 min em `backend/server.js`
+- [x] Nova aba **Sabiá (Acervo)** no Dashboard (`dashboard.html`, `js/api.js`, `js/dashboard.js`, `css/style.css`) exibindo saúde, versão/revisão, latência fim a fim, contas/sessões/acervo, janelas móveis 24h/30d, importações, armazenamento lógico/objetos, operações R2 (modo `s3`) e HTTP da JVM
+- [x] Testes automatizados cobrindo deduplicação, reinício de JVM, retentativa progressiva em `503`, preservação em `401`/`503` e todas as rotas `/api/sabia/*`
+
+---
+
+## 🔜 Próxima Fase (Integração Oficial com o Ecossistema Gaio, EMA & Sabiá em Produção)
 - [x] Proxy backend e persistência SQLite (`gaio_users` + `gaio_users_history`) integrados ao **GAIO SSO Bridge** (`https://gestorgaio.com.br/api/sso/bridge/papagaio` com header `X-GAIO-KEY`) via `GET /api/gaio/users`, `GET|POST /api/gaio/users/sync` e `POST /api/ingest/gaio-users`
 - [x] Exibição da lista de todos os nomes (`"nome"`) dos usuários abaixo do gráfico de consumo de memória/CPU no `dashboard.html`
 - [x] Integração oficial com o **GAIO SSO Bridge** (`https://gestorgaio.com.br/api/sso/bridge/papagaio` com header `X-GAIO-KEY`) em `gaioApiAdapter.js`, `ingestionService.js`, `kanbanService.js` e `gaioRoutes.js`, com migrações idempotentes em `kanban_tasks`, histórico em `gaio_tasks_history`, ingestão manual `POST /api/ingest/gaio-tasks` e explorador de tarefas com filtros por projeto/status/busca na aba **Fluxo Kanban**
 - [x] Documentação consolidada (`context.md`, `README.md`, `Checklist.md`) e backlog de tasks Kanban da integração exportado em `tasks_gaio_integracao.txt`
+- [ ] Configurar `SABIA_PAPAGAIO_TOKEN` no `.env` do servidor assim que a equipe do Sabiá publicar o secret e compartilhar o token
 - [ ] Configurar `EMA_API_TOKEN` (ou `PAPAGAIO_TOKEN`) no `.env` do servidor assim que a equipe do EMA publicar a versão em produção e emitir o token
 - [ ] Configurar `GAIO_SESSION_COOKIE` / `GAIO_API_TOKEN` no `.env` (quando autenticando diretamente o backend no endpoint admin de usuários) e expandir painel de histórico temporal
 - [ ] Conectar rotas oficiais de telemetria (CPU/RAM/Uptime) em `backend/adapters/gaioApiAdapter.js` quando disponibilizadas pelo Gaio

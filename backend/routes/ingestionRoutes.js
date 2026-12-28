@@ -2,6 +2,7 @@ const express = require('express');
 const ingestionService = require('../services/ingestionService');
 const gaioUsersService = require('../services/gaioUsersService');
 const emaService = require('../services/emaService');
+const sabiaService = require('../services/sabiaService');
 const { listAvailableAdapters } = require('../adapters');
 
 const router = express.Router();
@@ -23,6 +24,9 @@ router.post('/sync', async (req, res, next) => {
     } else if (domain === 'ema') {
       const emaResult = await emaService.syncEma();
       result = { ok: emaResult.ok !== false, provider: 'ema', ema: emaResult };
+    } else if (domain === 'sabia') {
+      const sabiaResult = await sabiaService.syncSabia();
+      result = { ok: sabiaResult.ok !== false, provider: 'sabia', sabia: sabiaResult };
     } else {
       result = await ingestionService.syncAll(runtimeStats, provider);
       const gaioUsersResult = await gaioUsersService.syncGaioUsers();
@@ -39,6 +43,16 @@ router.post('/sync', async (req, res, next) => {
           status: emaResult.sync?.status || 'idle'
         };
       }
+      const sabiaResult = await sabiaService.syncSabia({
+        healthOnly: !sabiaService.getDashboardData().tokenConfigured
+      });
+      result.sabia = {
+        ok: sabiaResult.ok !== false,
+        health: sabiaResult.health?.status || 'desconhecido',
+        versao: sabiaResult.health?.versao || null,
+        snapshots: sabiaResult.counts?.snapshotsStored || 0,
+        status: sabiaResult.sync?.status || 'idle'
+      };
     }
 
     res.json(result);
@@ -114,6 +128,22 @@ router.post('/ema', (req, res) => {
   return res.status(201).json({
     ...result,
     message: 'Dados do EMA ingeridos e persistidos no banco SQLite.'
+  });
+});
+
+router.post('/sabia', (req, res) => {
+  const result = sabiaService.ingestManualSabiaJson(req.body);
+  if (!result.ok) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Payload JSON inválido. Envie o objeto Metricas conforme o contrato 1.0.0 do Sabiá (coletado_em, totais, armazenamento, http).'
+    });
+  }
+  return res.status(201).json({
+    ...result,
+    message: result.deduplicated
+      ? 'Coleta Sabiá com este coletado_em já estava registrada (deduplicado).'
+      : 'Snapshot de métricas do Sabiá ingerido e salvo no SQLite.'
   });
 });
 

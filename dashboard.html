@@ -63,6 +63,14 @@
         </svg>
         <span>EMA (Demandas)</span>
       </button>
+      <button type="button" class="view-switch-btn tab-sabia" id="btnTabSabia" role="tab" aria-selected="false" aria-controls="viewSabia" data-view="sabia">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+          <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+          <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+        </svg>
+        <span>Sabiá (Acervo)</span>
+      </button>
     </nav>
 
     <!-- Perfil e Logout -->
@@ -1274,6 +1282,275 @@
       </article>
 
     </section> <!-- Fim do #viewEma -->
+
+    <!-- ========================================================
+         VISÃO 4: MONITORAMENTO DO SABIÁ (CONTRATO 1.0.0)
+         ======================================================== -->
+    <section id="viewSabia" class="dashboard-view" role="tabpanel" aria-labelledby="btnTabSabia">
+
+      <!-- Cabeçalho da Visão Sabiá -->
+      <div class="dashboard-header">
+        <div class="dashboard-title-area">
+          <h1>Monitoramento do Sabiá (Acervo Digital)</h1>
+          <p>Saúde, versão, latência fim a fim, contas, acervo, janelas móveis (24h/30d), importações, armazenamento lógico, R2 e HTTP da JVM (Contrato 1.0.0).</p>
+        </div>
+
+        <div class="dashboard-controls">
+          <span class="ingestion-status-pill status-fallback" id="sabiaHealthBadge">Verificando saúde...</span>
+          <span class="server-pill-tag accent" id="sabiaVersionBadge">Versão --</span>
+          <span class="server-pill-tag" id="sabiaLatencyBadge" title="Latência fim a fim medida pelo Papagaio">Latência: --</span>
+          <span class="ingestion-status-pill status-fallback" id="sabiaSyncBadge">Aguardando...</span>
+          <a href="https://sabia.gestorgaio.com.br/swagger-ui/index.html" target="_blank" rel="noopener noreferrer" class="btn-filter-app btn-secondary-subtle" title="Abrir Swagger UI público do Sabiá">
+            📘 Swagger
+          </a>
+          <button type="button" class="btn-filter-app" id="btnSyncSabia" title="Consultar /api/v1/saude, /api/v1/versao e /api/v1/papagaio/metricas">
+            🔄 Sincronizar Sabiá
+          </button>
+        </div>
+      </div>
+
+      <!-- Banner de Status / Coleta Desatualizada / Configuração Segura no Servidor -->
+      <div class="gaio-users-status-banner hidden" id="sabiaStatusBanner" role="status"></div>
+
+      <!-- Faixa de Metadados da Última Coleta -->
+      <div class="gaio-users-summary-row ema-derived-row">
+        <span class="gaio-summary-pill">Última Checagem: <strong id="sabiaMetaCheckedAt">--</strong></span>
+        <span class="gaio-summary-pill">Coletado em (UTC→Local): <strong id="sabiaMetaColetadoEm">--</strong></span>
+        <span class="gaio-summary-pill">1º Evento de Uso (v1.7.0+): <strong id="sabiaMetaPrimeiroEvento">--</strong></span>
+        <span class="gaio-summary-pill">Snapshots Deduplicados: <strong id="sabiaMetaSnapshotsCount">0</strong></span>
+        <span class="gaio-summary-pill">Checks de Saúde: <strong id="sabiaMetaChecksCount">0</strong></span>
+      </div>
+
+      <!-- Seção 1: Contas, Sessões e Acervo (totais) -->
+      <section class="sabia-kpi-grid" aria-label="Totais de contas, sessões e acervo no Sabiá">
+        <article class="ema-kpi-card ema-kpi-queue">
+          <div class="ema-kpi-label">Usuários Cadastrados</div>
+          <div class="ema-kpi-value" id="sabiaTotUsuarios">--</div>
+          <div class="ema-kpi-desc">Inclui contas desativadas</div>
+        </article>
+        <article class="ema-kpi-card ema-kpi-approved">
+          <div class="ema-kpi-label">Contas Habilitadas</div>
+          <div class="ema-kpi-value" id="sabiaTotHabilitadas">--</div>
+          <div class="ema-kpi-desc">Não indica atividade recente</div>
+        </article>
+        <article class="ema-kpi-card ema-kpi-analysis">
+          <div class="ema-kpi-label">Usuários c/ Sessão Válida</div>
+          <div class="ema-kpi-value" id="sabiaTotSessao">--</div>
+          <div class="ema-kpi-desc">Não significa presença online</div>
+        </article>
+        <article class="ema-kpi-card sabia-kpi-cyan">
+          <div class="ema-kpi-label">Projetos Habilitados</div>
+          <div class="ema-kpi-value" id="sabiaTotProjetos">--</div>
+          <div class="ema-kpi-desc">Projetos GAIO sincronizados</div>
+        </article>
+        <article class="ema-kpi-card ema-kpi-approved">
+          <div class="ema-kpi-label">Itens Ativos</div>
+          <div class="ema-kpi-value" id="sabiaTotItensAtivos">--</div>
+          <div class="ema-kpi-desc">Itens não arquivados</div>
+        </article>
+        <article class="ema-kpi-card ema-kpi-deleted">
+          <div class="ema-kpi-label">Itens Arquivados</div>
+          <div class="ema-kpi-value" id="sabiaTotItensArquivados">--</div>
+          <div class="ema-kpi-desc">Acervo arquivado</div>
+        </article>
+        <article class="ema-kpi-card ema-kpi-diligence">
+          <div class="ema-kpi-label">Versões Registradas</div>
+          <div class="ema-kpi-value" id="sabiaTotVersoes">--</div>
+          <div class="ema-kpi-desc">Total de versões no acervo</div>
+        </article>
+        <article class="ema-kpi-card ema-kpi-queue">
+          <div class="ema-kpi-label">Vínculos</div>
+          <div class="ema-kpi-value" id="sabiaTotVinculos">--</div>
+          <div class="ema-kpi-desc">Versões vinculadas a tarefas</div>
+        </article>
+      </section>
+
+      <!-- Seção 2: Janelas Móveis de Uso (24h vs 30 dias — nunca somadas entre snapshots) -->
+      <article class="gaio-tasks-card sabia-section-card" aria-label="Janelas móveis de uso do Sabiá">
+        <div class="gaio-users-header">
+          <div class="chart-header-left">
+            <h3>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00E5FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span>Uso em Janelas Móveis (24h e 30 dias)</span>
+            </h3>
+            <p>As janelas móveis se sobrepõem e não são somadas entre coletas. Logins e downloads são contabilizados a partir do Sabiá v1.7.0; downloads indicam respostas preparadas com integridade verificada (não confirmação de recebimento).</p>
+          </div>
+        </div>
+
+        <div class="table-responsive-wrapper">
+          <table class="telemetry-table">
+            <thead>
+              <tr>
+                <th>Indicador de Uso</th>
+                <th>Últimas 24 Horas</th>
+                <th>Últimos 30 Dias</th>
+                <th>Observação do Contrato</th>
+              </tr>
+            </thead>
+            <tbody id="sabiaRollingWindowsBody">
+              <tr><td colspan="4" style="text-align:center; color: var(--text-muted);">Aguardando coleta de métricas do Sabiá...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Seção 3: Gráficos de Importações, HTTP da JVM e Latência vs Processamento -->
+      <div class="panels-grid" style="margin-top: 22px;">
+
+        <!-- Painel 1: Importações por Estado -->
+        <article class="panel-card panel-col-5">
+          <div class="panel-header">
+            <div class="panel-title-area">
+              <h2 class="panel-title">Importações por Estado</h2>
+              <span class="panel-subtitle">Distribuição atual das importações registradas no Sabiá</span>
+            </div>
+            <span class="panel-badge" id="sabiaImportsTotalBadge">Total: --</span>
+          </div>
+          <div class="chart-container-relative">
+            <canvas id="sabiaImportsChart"></canvas>
+          </div>
+        </article>
+
+        <!-- Painel 2: Requisições HTTP da JVM e Classes de Resposta -->
+        <article class="panel-card panel-col-7">
+          <div class="panel-header">
+            <div class="panel-title-area">
+              <h2 class="panel-title">HTTP da JVM &amp; Classes de Resposta</h2>
+              <span class="panel-subtitle">Contadores em memória da JVM atual (reiniciam ao reiniciar o processo)</span>
+            </div>
+            <span class="panel-badge" id="sabiaJvmUptimeBadge">Uptime: --</span>
+          </div>
+          <div class="chart-container-relative">
+            <canvas id="sabiaHttpStatusChart"></canvas>
+          </div>
+          <div class="ema-natureza-breakdown">
+            <span class="gaio-summary-pill">Requisições (/api/v1): <strong id="sabiaHttpTotalReq">--</strong></span>
+            <span class="gaio-summary-pill">Início JVM: <strong id="sabiaHttpInicio">--</strong></span>
+            <span class="gaio-summary-pill">Tempo Interno Total: <strong id="sabiaHttpTempoTotal">--</strong></span>
+            <span class="gaio-summary-pill">Proc. Médio (último Δ JVM): <strong id="sabiaHttpAvgDelta">--</strong></span>
+            <span class="gaio-summary-pill">Reinícios JVM: <strong id="sabiaHttpRestarts">0</strong></span>
+          </div>
+        </article>
+
+        <!-- Painel 3: Latência Fim a Fim (Papagaio) vs Processamento Interno (JVM) -->
+        <article class="panel-card panel-col-12">
+          <div class="panel-header">
+            <div class="panel-title-area">
+              <h2 class="panel-title">Latência Fim a Fim (Papagaio) vs Processamento Interno (JVM)</h2>
+              <span class="panel-subtitle">Latência medida nas sondagens do Papagaio comparada ao delta médio de processamento interno entre coletas consecutivas da mesma JVM</span>
+            </div>
+            <span class="panel-badge">Série Temporal</span>
+          </div>
+          <div class="chart-container-relative">
+            <canvas id="sabiaLatencyChart"></canvas>
+          </div>
+        </article>
+
+      </div>
+
+      <!-- Seção 4: Armazenamento Lógico, Objetos & Operações R2 -->
+      <div class="sabia-storage-grid">
+        <article class="gaio-tasks-card sabia-section-card" aria-label="Armazenamento lógico e objetos do Sabiá">
+          <div class="gaio-users-header">
+            <div class="chart-header-left">
+              <h3>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A855F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                </svg>
+                <span>Armazenamento Lógico &amp; Objetos</span>
+              </h3>
+              <p>Os bytes da cota são lógicos (não representam faturamento nem tamanho físico comprimido). Saúde e métricas não consultam o R2.</p>
+            </div>
+            <span class="telemetry-period-indicator" id="sabiaStorageModoBadge">Modo: --</span>
+          </div>
+
+          <div class="sabia-quota-bar-block">
+            <div class="swap-title-row">
+              <span>Uso Lógico vs Cota</span>
+              <strong id="sabiaStorageQuotaText">--</strong>
+            </div>
+            <div class="swap-bar-track">
+              <div class="swap-bar-fill sabia-bar-storage" id="sabiaStorageBarFill" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="sabia-mini-metrics-grid">
+            <div class="stat-mini-card">
+              <span class="stat-mini-label label-avg">Usado (Lógico)</span>
+              <span class="stat-mini-value sabia-mini-val" id="sabiaStorageUsado">--</span>
+              <span class="stat-mini-sub">Inclui reservas pendentes</span>
+            </div>
+            <div class="stat-mini-card">
+              <span class="stat-mini-label label-min">Reservado</span>
+              <span class="stat-mini-value sabia-mini-val" id="sabiaStorageReservado">--</span>
+              <span class="stat-mini-sub">Reservas pendentes</span>
+            </div>
+            <div class="stat-mini-card">
+              <span class="stat-mini-label label-max">Legado (Banco)</span>
+              <span class="stat-mini-value sabia-mini-val" id="sabiaStorageLegado">--</span>
+              <span class="stat-mini-sub">Originais ainda no banco</span>
+            </div>
+            <div class="stat-mini-card">
+              <span class="stat-mini-label label-min">Deduplicação Evitada</span>
+              <span class="stat-mini-value sabia-mini-val" id="sabiaObjDedup">--</span>
+              <span class="stat-mini-sub">Bytes lógicos evitados</span>
+            </div>
+          </div>
+
+          <div class="ema-natureza-breakdown">
+            <span class="gaio-summary-pill">Objetos Únicos: <strong id="sabiaObjUnicos">--</strong></span>
+            <span class="gaio-summary-pill">Codificados GZIP: <strong id="sabiaObjGzip">--</strong></span>
+            <span class="gaio-summary-pill">Codificados Zstandard: <strong id="sabiaObjZstd">--</strong></span>
+          </div>
+        </article>
+
+        <!-- Card Condicional: Operações R2 (exibido quando modo === 's3') -->
+        <article class="gaio-tasks-card sabia-section-card sabia-r2-card" id="sabiaR2Card" aria-label="Operações R2 do Sabiá">
+          <div class="gaio-users-header">
+            <div class="chart-header-left">
+              <h3>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
+                </svg>
+                <span>Operações R2 (Modo S3)</span>
+              </h3>
+              <p>Reservas internas mensais do Sabiá por competência UTC — não representam fatura oficial do Cloudflare R2.</p>
+            </div>
+            <span class="telemetry-period-indicator" id="sabiaR2MesBadge">Competência: --</span>
+          </div>
+
+          <div id="sabiaR2Content">
+            <div class="sabia-quota-bar-block">
+              <div class="swap-title-row">
+                <span>Classe A (Escrita / Listagem)</span>
+                <strong id="sabiaR2ClassAText">--</strong>
+              </div>
+              <div class="swap-bar-track">
+                <div class="swap-bar-fill sabia-bar-r2a" id="sabiaR2ClassABar" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <div class="sabia-quota-bar-block" style="margin-top: 16px;">
+              <div class="swap-title-row">
+                <span>Classe B (Leitura)</span>
+                <strong id="sabiaR2ClassBText">--</strong>
+              </div>
+              <div class="swap-bar-track">
+                <div class="swap-bar-fill sabia-bar-r2b" id="sabiaR2ClassBBar" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="gaio-users-empty hidden" id="sabiaR2EmptyNote">
+            Operações R2 disponíveis apenas quando o armazenamento do Sabiá está em modo <code>s3</code>.
+          </div>
+        </article>
+      </div>
+
+    </section> <!-- Fim do #viewSabia -->
   </main>
 
   <!-- Rodapé Discreto (Suporte e Versão) -->

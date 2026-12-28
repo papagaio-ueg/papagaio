@@ -220,6 +220,59 @@ function initSchema(db) {
 
     CREATE INDEX IF NOT EXISTS idx_ema_encerradas_tipo
       ON ema_encerradas (encerramento);
+
+    CREATE TABLE IF NOT EXISTS sabia_health_checks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      aplicacao TEXT NOT NULL DEFAULT 'Sabiá',
+      saude_status TEXT NOT NULL,
+      saude_http_status INTEGER NOT NULL DEFAULT 0,
+      saude_latency_ms INTEGER NOT NULL DEFAULT 0,
+      versao TEXT,
+      revisao TEXT,
+      versao_http_status INTEGER NOT NULL DEFAULT 0,
+      versao_latency_ms INTEGER NOT NULL DEFAULT 0,
+      metricas_http_status INTEGER,
+      metricas_latency_ms INTEGER,
+      error_message TEXT,
+      source_url TEXT NOT NULL,
+      checked_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sabia_health_checked_at
+      ON sabia_health_checks (checked_at DESC);
+
+    CREATE TABLE IF NOT EXISTS sabia_metrics_snapshots (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      aplicacao TEXT NOT NULL,
+      versao TEXT NOT NULL,
+      revisao TEXT,
+      contrato TEXT NOT NULL,
+      coletado_em TEXT NOT NULL,
+      primeiro_evento_uso_em TEXT,
+      http_inicio_processo TEXT NOT NULL,
+      http_uptime_segundos INTEGER NOT NULL DEFAULT 0,
+      http_requisicoes_total INTEGER NOT NULL DEFAULT 0,
+      http_respostas_2xx INTEGER NOT NULL DEFAULT 0,
+      http_respostas_3xx INTEGER NOT NULL DEFAULT 0,
+      http_respostas_4xx INTEGER NOT NULL DEFAULT 0,
+      http_respostas_5xx INTEGER NOT NULL DEFAULT 0,
+      http_respostas_outros INTEGER NOT NULL DEFAULT 0,
+      http_tempo_total_ms INTEGER NOT NULL DEFAULT 0,
+      armazenamento_modo TEXT NOT NULL,
+      armazenamento_usado INTEGER NOT NULL DEFAULT 0,
+      armazenamento_limite INTEGER NOT NULL DEFAULT 0,
+      papagaio_latency_ms INTEGER NOT NULL DEFAULT 0,
+      payload_json TEXT NOT NULL,
+      source_url TEXT NOT NULL,
+      recorded_at TEXT NOT NULL,
+      UNIQUE(aplicacao, coletado_em)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sabia_metrics_coletado_em
+      ON sabia_metrics_snapshots (coletado_em DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_sabia_metrics_processo
+      ON sabia_metrics_snapshots (http_inicio_processo, coletado_em ASC);
   `);
 
   // Migrações idempotentes para bancos SQLite já existentes

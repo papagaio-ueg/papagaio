@@ -253,6 +253,37 @@
         method: 'POST',
         body: payload
       });
+    },
+
+    // Integração Sabiá (https://sabia.gestorgaio.com.br via Backend)
+    getSabiaDashboard(options = {}) {
+      const params = {};
+      if (options.refresh) params.refresh = '1';
+      if (options.historyLimit) params.historyLimit = String(options.historyLimit);
+      const qs = new URLSearchParams(params).toString();
+      return request(`/sabia/dashboard${qs ? `?${qs}` : ''}`);
+    },
+
+    getSabiaHealth(live = false) {
+      return request(`/sabia/health${live ? '?live=1' : ''}`);
+    },
+
+    syncSabia(healthOnly = false) {
+      return request('/sabia/sync', {
+        method: 'POST',
+        body: { healthOnly }
+      });
+    },
+
+    getSabiaHistory(limit = 60) {
+      return request(`/sabia/history?limit=${limit}`);
+    },
+
+    ingestSabiaJson(payload) {
+      return request('/ingest/sabia', {
+        method: 'POST',
+        body: payload
+      });
     }
   };
 })(window);
