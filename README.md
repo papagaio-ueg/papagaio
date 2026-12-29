@@ -9,7 +9,7 @@ Plataforma de inteligência analítica, telemetria de infraestrutura e dashboard
 * **Front-end:** HTML5 semântico, CSS3 (Design System com CSS Variables, Flexbox, Grid e responsividade *mobile-first*), JavaScript (Vanilla) com cliente HTTP centralizado (`js/api.js`) e **Chart.js** via CDN.
 * **Back-end:** Node.js (v22+ / testado em v26) + Express servindo a API REST (`/api/*`) e os arquivos estáticos do frontend na porta `3000`.
 * **Persistência:** **SQLite nativo (`node:sqlite`)** em `data/papagaio.db` com modo WAL, índices temporais e migrações idempotentes (sem necessidade de subir banco externo).
-* **Identidade Visual:** **Tema Dark Slate** com paleta inspirada no **Emblema da Arara** (`#0B1120` Midnight Navy, `#162032` Dark Slate, Azul Royal `#2563EB`/`#3B82F6`, Verde Esmeralda `#10B981`, Laranja Quente `#F97316` e tipografia branca de alto contraste `#FFFFFF`/`#E2E8F0`).
+* **Identidade Visual:** **Design System Oficial do Ecossistema GAIO** (`assets/simbolo.svg`, `assets/logo.svg`, `assets/ficha.json`) com **Modo Claro (padrão)** (`#F5F5ED` / `#FFFEF9` / `#172620`, cabeçalho floresta `#142D28`) e **Modo Escuro** (`[data-tema="escuro"]`: `#14221E` / `#1D3028` / `#E8F1E9`, alternável via botão Lua/Sol), usando a paleta oficial do **PAPAGAIO** (`#57831E` Verde Papagaio, `#37541F` Floresta e `#FDD177` Dourado de apoio).
 
 ---
 

@@ -171,6 +171,14 @@ Status do Projeto: 🟢 **Concluído e Atualizado**
 
 ---
 
+## 🎨 Fase 11: Identidade Visual Oficial do Ecossistema GAIO (`identidade-visual`)
+- [x] Importação dos arquivos oficiais da marca em `assets/` (`simbolo.svg`, `simbolo.png`, `logo.svg`, `logo.png`, `favicon.ico`, `favicon.png`, `apple-touch-icon.png`, `ficha.json`)
+- [x] Novo tema unificado do ecossistema (`css/ecosystem-theme.css`) alinhado ao Sabiá/GAIO: Modo Claro (`#F5F5ED` / `#FFFEF9` / `#172620`) + Modo Escuro (`[data-tema="escuro"]`: `#14221E` / `#1D3028` / `#E8F1E9`) e paleta oficial PAPAGAIO (`#57831E`, `#37541F`, `#FDD177`, `#142D28`)
+- [x] Controlador de tema claro/escuro (`js/theme.js`) com botão Lua/Sol no header de `index.html` e `dashboard.html`, persistido em `localStorage` (`papagaio_tema`)
+- [x] Atualização de todas as paletas Chart.js (Telemetria, Kanban, EMA e Sabiá) e cores de tabelas em `js/dashboard.js` com re-estilização dinâmica ao alternar de tema
+
+---
+
 ## 🔜 Próxima Fase (Integração Oficial com o Ecossistema Gaio, EMA & Sabiá em Produção)
 - [x] Proxy backend e persistência SQLite (`gaio_users` + `gaio_users_history`) integrados ao **GAIO SSO Bridge** (`https://gestorgaio.com.br/api/sso/bridge/papagaio` com header `X-GAIO-KEY`) via `GET /api/gaio/users`, `GET|POST /api/gaio/users/sync` e `POST /api/ingest/gaio-users`
 - [x] Exibição da lista de todos os nomes (`"nome"`) dos usuários abaixo do gráfico de consumo de memória/CPU no `dashboard.html`

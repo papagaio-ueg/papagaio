@@ -1,0 +1,1458 @@
+/* ==========================================================================
+   PAPAGAIO — Identidade Visual Oficial do Ecossistema GAIO
+   Baseado em ficha.json (#57831E, #37541F, #FDD177, #FFF9ED, #52655D)
+   e no Design System compartilhado com Sabiá / GAIO (Modo Claro + Modo Escuro)
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* Paleta da marca PAPAGAIO (ficha.json + simbolo.svg) */
+  --eco-brand: #57831E;
+  --eco-brand-hover: #476D17;
+  --eco-brand-deep: #37541F;
+  --eco-gold: #FDD177;
+  --eco-gold-ink: #8A5C08;
+  --eco-gold-bg: #FFF5DD;
+  --eco-cream: #FFF9ED;
+  --eco-sage: #2B845E;
+  --eco-teal: #174438;
+  --eco-forest: #142D28;
+  --eco-forest-deep: #10241F;
+
+  /* Superfícies e textos do Ecossistema (Modo Claro — padrão) */
+  --bg: #F5F5ED;
+  --paper: #FFFEF9;
+  --paper-subtle: #F2F5EC;
+  --paper-hover: #EAF1E0;
+  --ink: #172620;
+  --quiet: #506059;
+  --muted-ink: #52655D;
+  --rule: #D8DFD4;
+  --input-border: #BAC9BC;
+
+  /* Mapeamento para variáveis legadas do style.css */
+  --blue-primary: #57831E;
+  --blue-light: #57831E;
+  --blue-bright: #37541F;
+  --blue-deep: #37541F;
+  --blue-subtle: rgba(87, 131, 30, 0.12);
+  --blue-glow: rgba(87, 131, 30, 0.24);
+
+  --emerald-primary: #2B845E;
+  --emerald-light: #1E6B4A;
+  --emerald-dark: #174438;
+  --emerald-subtle: rgba(43, 132, 94, 0.12);
+  --emerald-glow: rgba(43, 132, 94, 0.24);
+
+  --orange-primary: #C97B10;
+  --orange-light: #B46908;
+  --orange-dark: #9A5806;
+  --orange-subtle: rgba(253, 209, 119, 0.35);
+
+  --amber-solar: #B57910;
+  --amber-subtle: rgba(253, 209, 119, 0.35);
+
+  --gradient-primary: linear-gradient(135deg, #57831E 0%, #37541F 100%);
+  --gradient-hover: linear-gradient(135deg, #659624 0%, #426325 100%);
+  --gradient-emerald: linear-gradient(135deg, #2B845E 0%, #174438 100%);
+  --gradient-orange: linear-gradient(135deg, #D99B26 0%, #B57910 100%);
+  --gradient-banner: linear-gradient(155deg, #142D28 0%, #1F3F26 55%, #37541F 100%);
+  --gradient-highlight: linear-gradient(90deg, #57831E 0%, #2B845E 55%, #FDD177 100%);
+
+  --bg-main: var(--bg);
+  --bg-card: var(--paper);
+  --bg-card-subtle: var(--paper-subtle);
+  --bg-input: var(--paper);
+  --bg-navbar: var(--eco-forest);
+  --bg-hover: var(--paper-hover);
+
+  --text-primary: var(--ink);
+  --text-secondary: #34473E;
+  --text-muted: var(--quiet);
+  --text-inverse: #FFF9ED;
+
+  --status-todo: #C97B10;
+  --status-doing: #57831E;
+  --status-done: #2B845E;
+  --status-success: #2B845E;
+  --status-warning: #B57910;
+  --status-error: #C44536;
+
+  --border-color: var(--rule);
+  --border-subtle: #E4EAE0;
+  --border-focus: #57831E;
+
+  --shadow-xs: 0 1px 2px rgba(23, 38, 32, 0.05);
+  --shadow-sm: 0 2px 8px rgba(23, 38, 32, 0.06);
+  --shadow-md: 0 6px 20px rgba(23, 38, 32, 0.08);
+  --shadow-lg: 0 12px 28px rgba(23, 38, 32, 0.11);
+  --shadow-xl: 0 18px 40px rgba(23, 38, 32, 0.15);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}
+
+/* ==========================================================================
+   MODO ESCURO DO ECOSSISTEMA (alinhado ao [data-tema="escuro"] do Sabiá)
+   ========================================================================== */
+[data-tema="escuro"] {
+  color-scheme: dark;
+
+  --eco-brand: #8BC34A;
+  --eco-brand-hover: #9CCC65;
+  --eco-brand-deep: #57831E;
+  --eco-gold: #FDD177;
+  --eco-gold-ink: #FDD177;
+  --eco-gold-bg: rgba(253, 209, 119, 0.14);
+  --eco-cream: #FFF9ED;
+  --eco-sage: #7AC49A;
+  --eco-teal: #A8D8B4;
+  --eco-forest: #10221B;
+  --eco-forest-deep: #0B1914;
+
+  --bg: #14221E;
+  --paper: #1D3028;
+  --paper-subtle: #253A30;
+  --paper-hover: #2C4639;
+  --ink: #E8F1E9;
+  --quiet: #BDCEC3;
+  --muted-ink: #A9C0B2;
+  --rule: #40564A;
+  --input-border: #61796B;
+
+  --blue-primary: #8BC34A;
+  --blue-light: #8BC34A;
+  --blue-bright: #C5E1A5;
+  --blue-deep: #57831E;
+  --blue-subtle: rgba(139, 195, 74, 0.16);
+  --blue-glow: rgba(139, 195, 74, 0.28);
+
+  --emerald-primary: #7AC49A;
+  --emerald-light: #A8D8B4;
+  --emerald-dark: #2B845E;
+  --emerald-subtle: rgba(122, 196, 154, 0.16);
+
+  --orange-primary: #FDD177;
+  --orange-light: #FFE2A3;
+  --orange-dark: #E0A83E;
+  --orange-subtle: rgba(253, 209, 119, 0.16);
+
+  --amber-solar: #FDD177;
+  --amber-subtle: rgba(253, 209, 119, 0.16);
+
+  --gradient-primary: linear-gradient(135deg, #689F38 0%, #57831E 100%);
+  --gradient-hover: linear-gradient(135deg, #7CB342 0%, #689F38 100%);
+  --gradient-emerald: linear-gradient(135deg, #3D9A72 0%, #2B845E 100%);
+  --gradient-banner: linear-gradient(155deg, #0D1C17 0%, #173023 55%, #27421A 100%);
+
+  --bg-main: var(--bg);
+  --bg-card: var(--paper);
+  --bg-card-subtle: var(--paper-subtle);
+  --bg-input: #172821;
+  --bg-navbar: var(--eco-forest);
+  --bg-hover: var(--paper-hover);
+
+  --text-primary: var(--ink);
+  --text-secondary: #D4E3D8;
+  --text-muted: var(--quiet);
+  --text-inverse: #14221E;
+
+  --status-todo: #FDD177;
+  --status-doing: #8BC34A;
+  --status-done: #7AC49A;
+  --status-success: #7AC49A;
+  --status-warning: #FDD177;
+  --status-error: #F08A78;
+
+  --border-color: var(--rule);
+  --border-subtle: #31473C;
+  --border-focus: #8BC34A;
+
+  --shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 8px 22px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.48);
+  --shadow-xl: 0 22px 44px rgba(0, 0, 0, 0.56);
+}
+
+/* ==========================================================================
+   BASE TIPOGRAFIA E ACESSIBILIDADE DO ECOSSISTEMA
+   ========================================================================== */
+html,
+body {
+  font-family: "Aptos", "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  background-color: var(--bg);
+  color: var(--ink);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--eco-brand);
+  outline-offset: 2px;
+}
+
+/* Botão Alternador de Tema (Lua / Sol — idêntico ao Sabiá) */
+.nav-theme-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: transparent;
+  color: #DBE9DF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.nav-theme-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  border-color: var(--eco-gold);
+}
+
+.nav-theme-btn .tema-sol {
+  display: none;
+}
+
+[data-tema="escuro"] .nav-theme-btn .tema-lua {
+  display: none;
+}
+
+[data-tema="escuro"] .nav-theme-btn .tema-sol {
+  display: block;
+}
+
+.auth-theme-float {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 40;
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--rule);
+  box-shadow: var(--shadow-sm);
+}
+
+.auth-theme-float:hover {
+  background: var(--paper-hover);
+  color: var(--eco-brand);
+  border-color: var(--eco-brand);
+}
+
+/* ==========================================================================
+   TOASTS (MODO CLARO & ESCURO)
+   ========================================================================== */
+.toast {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-left: 5px solid var(--eco-brand);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+}
+
+.toast.toast-success { border-left-color: var(--status-success); }
+.toast.toast-warning { border-left-color: var(--status-warning); }
+.toast.toast-error { border-left-color: var(--status-error); }
+
+.toast-title {
+  color: var(--ink);
+}
+
+.toast-message {
+  color: var(--text-secondary);
+}
+
+.toast-close {
+  color: var(--quiet);
+}
+
+.toast-close:hover {
+  color: var(--ink);
+}
+
+.toast-code-badge {
+  background: var(--paper-subtle);
+  color: var(--eco-brand-deep);
+  border: 1.5px dashed var(--eco-brand);
+  box-shadow: none;
+}
+
+[data-tema="escuro"] .toast-code-badge {
+  color: var(--eco-gold);
+}
+
+/* ==========================================================================
+   TELA DE AUTENTICAÇÃO (index.html)
+   ========================================================================== */
+body.auth-page {
+  background: var(--bg);
+  background-image:
+    radial-gradient(circle at 12% 14%, rgba(87, 131, 30, 0.08), transparent 42%),
+    radial-gradient(circle at 88% 85%, rgba(253, 209, 119, 0.16), transparent 45%);
+}
+
+[data-tema="escuro"] body.auth-page {
+  background-image:
+    radial-gradient(circle at 12% 14%, rgba(139, 195, 74, 0.10), transparent 42%),
+    radial-gradient(circle at 88% 85%, rgba(253, 209, 119, 0.08), transparent 45%);
+}
+
+.auth-wrapper {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow-lg);
+}
+
+.auth-banner {
+  background: var(--gradient-banner);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  color: #F8F9EF;
+}
+
+.auth-banner::before {
+  background: radial-gradient(circle, rgba(253, 209, 119, 0.18) 0%, transparent 65%);
+}
+
+.auth-banner::after {
+  background: radial-gradient(circle, rgba(139, 195, 74, 0.22) 0%, transparent 65%);
+}
+
+.banner-logo-img {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: rgba(255, 249, 237, 0.12);
+  padding: 5px;
+  border: 1px solid rgba(253, 209, 119, 0.35);
+  box-shadow: none;
+  object-fit: contain;
+}
+
+.brand-main-name {
+  color: #F8F9EF;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.brand-accent-text {
+  color: var(--eco-gold);
+  background: none;
+  -webkit-text-fill-color: var(--eco-gold);
+}
+
+.brand-tagline {
+  color: #D3E8DB;
+}
+
+.banner-tag {
+  background: rgba(253, 209, 119, 0.16);
+  color: var(--eco-gold);
+  border: 1px solid rgba(253, 209, 119, 0.38);
+}
+
+.banner-title {
+  color: #FFFFFF;
+}
+
+.banner-title span {
+  color: var(--eco-gold);
+  background: none;
+  -webkit-text-fill-color: var(--eco-gold);
+}
+
+.banner-desc {
+  color: #DCE8DF;
+}
+
+.banner-feature-item {
+  color: #ECF4EE;
+}
+
+.feature-check {
+  background: rgba(253, 209, 119, 0.2);
+  color: var(--eco-gold);
+  border-color: rgba(253, 209, 119, 0.45);
+}
+
+.auth-forms-container {
+  background: var(--paper);
+}
+
+.mobile-brand-logo-lockup {
+  height: 44px;
+  width: auto;
+  object-fit: contain;
+}
+
+.auth-title {
+  color: var(--ink);
+}
+
+.auth-subtitle,
+.auth-switch-text {
+  color: var(--quiet);
+}
+
+.form-label {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.form-input {
+  background: var(--bg-input);
+  border: 1px solid var(--input-border);
+  color: var(--ink);
+}
+
+.form-input::placeholder {
+  color: var(--quiet);
+  opacity: 0.78;
+}
+
+.form-input:focus {
+  border-color: var(--eco-brand);
+  box-shadow: 0 0 0 3px var(--blue-subtle);
+  background: var(--paper);
+}
+
+.input-icon {
+  color: var(--quiet);
+}
+
+.form-input:focus ~ .input-icon,
+.input-wrapper:focus-within .input-icon {
+  color: var(--eco-brand);
+}
+
+.btn-primary,
+.btn-success {
+  background: #57831E;
+  border: 1px solid #476D17;
+  color: #FFFFFF;
+  box-shadow: var(--shadow-xs);
+}
+
+.btn-primary:hover,
+.btn-success:hover {
+  background: #37541F;
+  border-color: #37541F;
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+[data-tema="escuro"] .btn-primary,
+[data-tema="escuro"] .btn-success {
+  background: #8BC34A;
+  border-color: #8BC34A;
+  color: #14221E;
+}
+
+[data-tema="escuro"] .btn-primary:hover,
+[data-tema="escuro"] .btn-success:hover {
+  background: #A5D66A;
+  border-color: #A5D66A;
+}
+
+.btn-secondary {
+  background: var(--paper-subtle);
+  color: var(--ink);
+  border: 1px solid var(--input-border);
+}
+
+.btn-secondary:hover {
+  background: var(--paper-hover);
+  border-color: var(--eco-brand);
+}
+
+.btn-link-switch {
+  color: var(--eco-brand);
+}
+
+.btn-link-switch:hover {
+  color: var(--eco-brand-deep);
+}
+
+[data-tema="escuro"] .btn-link-switch:hover {
+  color: var(--eco-gold);
+}
+
+.verification-input {
+  background: var(--paper-subtle);
+  border: 2px solid var(--eco-brand);
+  color: var(--ink);
+}
+
+/* ==========================================================================
+   BARRA DE NAVEGAÇÃO SUPERIOR (alinhada ao .topo do Sabiá)
+   ========================================================================== */
+.top-navbar {
+  background: var(--eco-forest);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 2px 10px rgba(10, 24, 18, 0.18);
+  padding: 10px max(24px, calc((100vw - 1440px) / 2));
+  min-height: 70px;
+}
+
+.nav-brand {
+  gap: 11px;
+}
+
+.nav-brand-logo-img {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: transparent;
+  padding: 0;
+  object-fit: contain;
+  box-shadow: none;
+  filter: none;
+}
+
+.nav-brand-title {
+  display: block;
+  color: #F8F9EF;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+
+.nav-brand-sub {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #D3E8DB;
+  margin-top: 4px;
+}
+
+.nav-divider {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.nav-badge {
+  background: rgba(253, 209, 119, 0.16);
+  color: var(--eco-gold);
+  border: 1px solid rgba(253, 209, 119, 0.35);
+  font-weight: 700;
+}
+
+.nav-view-switcher {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 4px;
+  border-radius: 10px;
+  gap: 4px;
+}
+
+.view-switch-btn {
+  color: #DBE9DF;
+  border-radius: 7px;
+  font-weight: 650;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+.view-switch-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+}
+
+.view-switch-btn.active,
+.view-switch-btn.tab-telemetry.active,
+.view-switch-btn.tab-ema.active,
+.view-switch-btn.tab-sabia.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 -2.5px 0 var(--eco-gold);
+}
+
+.user-profile-badge {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #F8F9EF;
+}
+
+.user-profile-badge:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: var(--eco-gold);
+}
+
+.user-avatar {
+  background: #57831E;
+  color: #FFF9ED;
+  border: 1.5px solid rgba(253, 209, 119, 0.65);
+}
+
+.user-name {
+  color: #FFFFFF;
+}
+
+.user-email-text {
+  color: #CBE0D2;
+}
+
+.profile-edit-indicator {
+  color: #CBE0D2;
+}
+
+.btn-logout {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #F2F7ED;
+}
+
+.btn-logout:hover {
+  background: rgba(196, 69, 54, 0.24);
+  border-color: #F08A78;
+  color: #FFFFFF;
+}
+
+/* ==========================================================================
+   CORPO PRINCIPAL, HEADERS E CONTROLES DO DASHBOARD
+   ========================================================================== */
+.dashboard-main {
+  max-width: 1440px;
+}
+
+.dashboard-title-area h1 {
+  color: var(--ink);
+  letter-spacing: -0.03em;
+}
+
+.dashboard-title-area p {
+  color: var(--quiet);
+}
+
+.date-badge {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+.date-badge svg {
+  color: var(--eco-brand);
+}
+
+/* Hero Card de Telemetria */
+.server-hero-card {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-top: 4px solid var(--eco-brand);
+  box-shadow: var(--shadow-sm);
+}
+
+.server-hero-card::before {
+  display: none;
+}
+
+.server-logo-box {
+  background: var(--eco-forest);
+  border: 1px solid rgba(253, 209, 119, 0.35);
+  color: var(--eco-gold);
+  box-shadow: none;
+}
+
+.server-title-group h2 {
+  color: var(--ink);
+}
+
+.server-badge-status {
+  background: rgba(43, 132, 94, 0.13);
+  border: 1px solid rgba(43, 132, 94, 0.35);
+  color: var(--emerald-primary);
+}
+
+.server-status-dot {
+  background: var(--emerald-primary);
+  box-shadow: none;
+}
+
+.server-meta-item {
+  color: var(--quiet);
+}
+
+.server-meta-item strong {
+  color: var(--ink);
+}
+
+.server-pill-tag {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+.server-pill-tag.accent {
+  background: rgba(87, 131, 30, 0.12);
+  border-color: rgba(87, 131, 30, 0.32);
+  color: var(--eco-brand-deep);
+}
+
+[data-tema="escuro"] .server-pill-tag.accent {
+  color: var(--eco-brand);
+}
+
+.server-controls-toolbar {
+  border-top: 1px solid var(--rule);
+}
+
+.filter-section-title {
+  color: var(--quiet);
+}
+
+.app-selector,
+.gaio-tasks-select,
+.gaio-users-search {
+  background: var(--paper);
+  border: 1px solid var(--input-border);
+  color: var(--ink);
+}
+
+.app-selector:hover,
+.app-selector:focus,
+.gaio-tasks-select:focus,
+.gaio-users-search:focus {
+  border-color: var(--eco-brand);
+  box-shadow: 0 0 0 3px var(--blue-subtle);
+}
+
+.app-selector option,
+.gaio-tasks-select option {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.time-filter-group,
+.metric-toggle-group {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+}
+
+.time-filter-btn,
+.metric-toggle-btn {
+  color: var(--quiet);
+}
+
+.time-filter-btn:hover,
+.metric-toggle-btn:hover {
+  color: var(--ink);
+  background: var(--paper-hover);
+}
+
+.time-filter-btn.active {
+  background: var(--eco-brand);
+  color: #FFFFFF;
+  box-shadow: none;
+}
+
+[data-tema="escuro"] .time-filter-btn.active {
+  color: #14221E;
+}
+
+.metric-toggle-btn.active,
+.metric-toggle-btn.active[data-mode="cpu"],
+.metric-toggle-btn.active[data-mode="ram"],
+.metric-toggle-btn.active[data-mode="users"] {
+  background: var(--paper);
+  color: var(--eco-brand-deep);
+  border: 1px solid var(--eco-brand);
+  box-shadow: var(--shadow-xs);
+}
+
+[data-tema="escuro"] .metric-toggle-btn.active,
+[data-tema="escuro"] .metric-toggle-btn.active[data-mode="cpu"],
+[data-tema="escuro"] .metric-toggle-btn.active[data-mode="ram"],
+[data-tema="escuro"] .metric-toggle-btn.active[data-mode="users"] {
+  color: var(--eco-gold);
+}
+
+.btn-filter-app {
+  background: #57831E;
+  border: 1px solid #476D17;
+  color: #FFFFFF;
+  font-weight: 650;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-filter-app:hover {
+  background: #37541F;
+  border-color: #37541F;
+  color: #FFFFFF;
+  box-shadow: var(--shadow-xs);
+}
+
+[data-tema="escuro"] .btn-filter-app {
+  background: #8BC34A;
+  border-color: #8BC34A;
+  color: #14221E;
+}
+
+[data-tema="escuro"] .btn-filter-app:hover {
+  background: #A5D66A;
+  border-color: #A5D66A;
+  color: #14221E;
+}
+
+.btn-secondary-subtle {
+  background: var(--paper);
+  border: 1px solid var(--input-border);
+  color: var(--ink);
+}
+
+.btn-secondary-subtle:hover {
+  background: var(--paper-hover);
+  border-color: var(--eco-brand);
+  color: var(--eco-brand-deep);
+}
+
+[data-tema="escuro"] .btn-secondary-subtle {
+  background: var(--paper-subtle);
+  border-color: var(--input-border);
+  color: var(--ink);
+}
+
+[data-tema="escuro"] .btn-secondary-subtle:hover {
+  background: var(--paper-hover);
+  color: var(--eco-gold);
+}
+
+/* ==========================================================================
+   CARDS DE ESTATÍSTICAS, HARDWARE E GRÁFICOS
+   ========================================================================== */
+.telemetry-section-title,
+.stat-category-title,
+.health-card-title,
+.realtime-title,
+.temp-title-row,
+.swap-title-row,
+.apps-table-title,
+.chart-header-left h3,
+.panel-title {
+  color: var(--ink);
+}
+
+.chart-header-left p,
+.panel-subtitle,
+.health-card-subtitle,
+.health-reading-desc {
+  color: var(--quiet);
+}
+
+.telemetry-period-indicator,
+.panel-badge {
+  background: rgba(87, 131, 30, 0.12);
+  border: 1px solid rgba(87, 131, 30, 0.28);
+  color: var(--eco-brand-deep);
+}
+
+[data-tema="escuro"] .telemetry-period-indicator,
+[data-tema="escuro"] .panel-badge {
+  color: var(--eco-brand);
+}
+
+.stat-category-box,
+.health-meter-card,
+.drivy-realtime-card,
+.temp-storage-card,
+.telemetry-chart-card,
+.telemetry-apps-card,
+.ingestion-logs-card,
+.gaio-users-card,
+.gaio-tasks-card,
+.panel-card,
+.metric-card,
+.ema-kpi-card {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow-sm);
+}
+
+.stat-category-box.box-cpu { border-top: 3px solid var(--eco-brand); }
+.stat-category-box.box-ram { border-top: 3px solid var(--eco-sage); }
+.stat-category-box.box-users { border-top: 3px solid #D99B26; }
+
+.stat-category-header,
+.panel-header,
+.gaio-users-summary-row,
+.ema-natureza-breakdown,
+.swap-capacity-block {
+  border-color: var(--rule);
+}
+
+.stat-category-box.box-cpu .stat-category-badge {
+  background: rgba(87, 131, 30, 0.13);
+  color: var(--eco-brand-deep);
+}
+
+.stat-category-box.box-ram .stat-category-badge {
+  background: rgba(43, 132, 94, 0.13);
+  color: var(--eco-sage);
+}
+
+.stat-category-box.box-users .stat-category-badge {
+  background: var(--eco-gold-bg);
+  color: var(--eco-gold-ink);
+}
+
+[data-tema="escuro"] .stat-category-box.box-cpu .stat-category-badge {
+  color: var(--eco-brand);
+}
+
+.stat-mini-card {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+}
+
+.stat-mini-card:hover {
+  border-color: var(--eco-brand);
+}
+
+.stat-mini-value,
+.health-reading-status,
+.dial-digital-reading,
+.metric-value,
+.ema-kpi-value,
+.gauge-percent,
+.gaio-summary-pill strong,
+.gaio-user-nome,
+.gaio-task-title-main,
+.app-name-main,
+.bottleneck-task-name {
+  color: var(--ink);
+}
+
+.stat-mini-label.label-min { color: var(--eco-sage); }
+.stat-mini-label.label-avg { color: var(--eco-brand); }
+.stat-mini-label.label-max { color: var(--status-error); }
+
+.health-vertical-bar {
+  background: var(--paper-subtle);
+  border-color: var(--rule);
+}
+
+.health-segment:nth-child(9),
+.health-segment:nth-child(10) {
+  background: var(--eco-brand);
+  box-shadow: none;
+}
+
+.health-segment {
+  box-shadow: none !important;
+}
+
+.health-reading-percent {
+  color: var(--eco-brand);
+}
+
+/* Tacômetros de Hardware (elegantes no Claro e no Escuro) */
+.dial-circle-outer {
+  background: radial-gradient(circle at center, var(--paper) 45%, var(--paper-subtle) 100%);
+  border: 2px solid rgba(87, 131, 30, 0.45);
+  box-shadow: inset 0 2px 10px rgba(23, 38, 32, 0.08);
+}
+
+.dial-circle-outer.ram-gauge {
+  border-color: rgba(43, 132, 94, 0.45);
+  box-shadow: inset 0 2px 10px rgba(23, 38, 32, 0.08);
+}
+
+.dial-ticks-group {
+  stroke: var(--input-border);
+}
+
+.dial-track-circle {
+  stroke: var(--rule);
+}
+
+.dial-value-arc {
+  stroke: var(--eco-brand);
+  filter: none;
+}
+
+.dial-circle-outer.ram-gauge .dial-value-arc {
+  stroke: var(--eco-sage);
+  filter: none;
+}
+
+.dial-needle {
+  background: linear-gradient(to top, rgba(87, 131, 30, 0.35), var(--eco-brand-deep));
+  box-shadow: none;
+}
+
+[data-tema="escuro"] .dial-needle {
+  background: linear-gradient(to top, rgba(139, 195, 74, 0.35), var(--eco-brand));
+}
+
+.dial-circle-outer.ram-gauge .dial-needle {
+  background: linear-gradient(to top, rgba(43, 132, 94, 0.35), var(--eco-sage));
+  box-shadow: none;
+}
+
+.dial-needle-hub {
+  background: var(--eco-forest);
+  border: 2px solid var(--eco-gold);
+  box-shadow: none;
+}
+
+.dial-metric-type {
+  color: var(--eco-brand-deep);
+}
+
+[data-tema="escuro"] .dial-metric-type {
+  color: var(--eco-brand);
+}
+
+.dial-circle-outer.ram-gauge + .dial-digital-reading + .dial-metric-type {
+  color: var(--eco-sage);
+}
+
+.temp-pointer-pin::before {
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+.temp-pointer-pin::after {
+  border-top-color: var(--ink);
+  filter: none;
+}
+
+.swap-bar-track,
+.live-bar-track,
+.gaio-task-progress-track {
+  background: var(--paper-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.swap-bar-fill,
+.live-bar-fill-cpu {
+  background: linear-gradient(90deg, #57831E, #7CB342);
+}
+
+.live-bar-fill-ram {
+  background: linear-gradient(90deg, #2B845E, #5FA876);
+}
+
+.gaio-task-progress-fill {
+  background: linear-gradient(90deg, #57831E, #2B845E);
+}
+
+.legend-line-cpu { background: var(--eco-brand); box-shadow: none; }
+.legend-line-ram { background: var(--eco-sage); box-shadow: none; }
+.legend-line-users { background: #C98A1A; box-shadow: none; }
+
+.chart-legend-pill {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+/* ==========================================================================
+   TABELAS, BADGES, LISTAS GAIO / EMA / SABIÁ
+   ========================================================================== */
+.telemetry-table th {
+  background: var(--paper-subtle);
+  color: var(--quiet);
+  border-bottom: 1px solid var(--rule);
+}
+
+.telemetry-table td {
+  color: var(--ink);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.telemetry-table tbody tr:hover {
+  background: var(--paper-hover);
+}
+
+.app-icon-badge {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+}
+
+.app-tech-sub,
+.gaio-task-project-sub {
+  color: var(--quiet);
+}
+
+.status-pill-online,
+.ingestion-status-pill.status-success {
+  background: rgba(43, 132, 94, 0.13);
+  color: var(--emerald-primary);
+  border: 1px solid rgba(43, 132, 94, 0.34);
+}
+
+.ingestion-status-pill.status-fallback {
+  background: var(--eco-gold-bg);
+  color: var(--eco-gold-ink);
+  border: 1px solid rgba(181, 121, 16, 0.35);
+}
+
+.ingestion-status-pill.status-error {
+  background: rgba(196, 69, 54, 0.13);
+  color: var(--status-error);
+  border: 1px solid rgba(196, 69, 54, 0.34);
+}
+
+.endpoint-code-pill {
+  color: var(--eco-brand-deep);
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+}
+
+[data-tema="escuro"] .endpoint-code-pill {
+  color: var(--eco-teal);
+}
+
+.gaio-users-card { border-top: 3px solid var(--eco-gold); }
+.gaio-tasks-card { border-top: 3px solid var(--eco-brand); }
+.ema-table-closed { border-top-color: var(--status-error); }
+.sabia-section-card { border-top-color: var(--eco-sage); }
+.sabia-r2-card { border-top-color: #C98A1A; }
+
+.gaio-summary-pill {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+  color: var(--quiet);
+}
+
+.gaio-users-status-banner {
+  background: var(--eco-gold-bg);
+  border: 1px solid rgba(181, 121, 16, 0.38);
+  color: var(--ink);
+}
+
+.gaio-users-status-banner code {
+  background: rgba(23, 38, 32, 0.08);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+[data-tema="escuro"] .gaio-users-status-banner code {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.gaio-users-auth-panel {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+}
+
+.gaio-json-textarea {
+  background: var(--bg-input);
+  border: 1px solid var(--input-border);
+  color: var(--ink);
+}
+
+.gaio-user-name-item {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+}
+
+.gaio-user-name-item:hover {
+  border-color: var(--eco-brand);
+  background: var(--paper-hover);
+}
+
+.gaio-user-avatar {
+  background: rgba(87, 131, 30, 0.15);
+  border: 1px solid rgba(87, 131, 30, 0.4);
+  color: var(--eco-brand-deep);
+}
+
+[data-tema="escuro"] .gaio-user-avatar {
+  color: var(--eco-gold);
+}
+
+.gaio-role-badge {
+  background: rgba(87, 131, 30, 0.12);
+  color: var(--eco-brand-deep);
+  border: 1px solid rgba(87, 131, 30, 0.28);
+}
+
+[data-tema="escuro"] .gaio-role-badge {
+  color: var(--eco-brand);
+}
+
+.gaio-role-badge.role-prof {
+  background: rgba(43, 132, 94, 0.14);
+  color: var(--eco-sage);
+  border-color: rgba(43, 132, 94, 0.34);
+}
+
+.gaio-role-badge.role-mgr {
+  background: var(--eco-gold-bg);
+  color: var(--eco-gold-ink);
+  border-color: rgba(181, 121, 16, 0.36);
+}
+
+.gaio-users-empty {
+  background: var(--paper-subtle);
+  border: 1px dashed var(--input-border);
+  color: var(--quiet);
+}
+
+/* Kanban Cards & Gargalos */
+.metric-card.highlight-card {
+  background: var(--paper);
+  border: 1px solid var(--eco-brand);
+  border-top: 4px solid var(--eco-brand);
+  box-shadow: var(--shadow-sm);
+}
+
+.metric-title,
+.metric-footer,
+.health-stat-title,
+.gauge-label {
+  color: var(--quiet);
+}
+
+.metric-footer strong {
+  color: var(--ink);
+}
+
+.metric-icon-box.icon-red { background: rgba(196, 69, 54, 0.12); color: var(--status-error); }
+.metric-icon-box.icon-green { background: rgba(43, 132, 94, 0.13); color: var(--eco-sage); }
+.metric-icon-box.icon-blue { background: rgba(87, 131, 30, 0.13); color: var(--eco-brand); }
+.metric-icon-box.icon-yellow { background: var(--eco-gold-bg); color: var(--eco-gold-ink); }
+
+.metric-badge.badge-success {
+  background: rgba(43, 132, 94, 0.13);
+  color: var(--eco-sage);
+}
+
+.metric-badge.badge-warning {
+  background: var(--eco-gold-bg);
+  color: var(--eco-gold-ink);
+}
+
+.dot-todo { background: #C98A1A; }
+.dot-doing { background: #57831E; }
+.dot-done { background: #2B845E; }
+
+.kanban-legend-item {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+.health-stat-col,
+.bottleneck-item {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+}
+
+.bottleneck-item.urgent {
+  border-left: 4px solid var(--status-error);
+}
+
+.bottleneck-tag {
+  color: var(--quiet);
+}
+
+.bottleneck-due {
+  background: var(--eco-gold-bg);
+  color: var(--eco-gold-ink);
+}
+
+.text-success { color: var(--eco-sage) !important; }
+.text-danger { color: var(--status-error) !important; }
+
+/* EMA & Sabiá KPI accent borders */
+.ema-kpi-queue { border-top-color: #57831E; }
+.ema-kpi-analysis { border-top-color: #2B845E; }
+.ema-kpi-diligence { border-top-color: #C98A1A; }
+.ema-kpi-approved { border-top-color: #37541F; }
+.ema-kpi-rejected { border-top-color: var(--status-error); }
+.ema-kpi-deleted { border-top-color: #52655D; }
+.sabia-kpi-cyan { border-top-color: #1F6F66; }
+
+.ema-natureza-badge.nat-ti {
+  background: rgba(87, 131, 30, 0.14);
+  color: var(--eco-brand-deep);
+  border-color: rgba(87, 131, 30, 0.34);
+}
+
+[data-tema="escuro"] .ema-natureza-badge.nat-ti {
+  color: var(--eco-brand);
+}
+
+.ema-natureza-badge.nat-tcc {
+  background: var(--eco-gold-bg);
+  color: var(--eco-gold-ink);
+  border-color: rgba(181, 121, 16, 0.35);
+}
+
+.ema-natureza-badge.nat-none {
+  background: var(--paper-subtle);
+  color: var(--quiet);
+  border-color: var(--rule);
+}
+
+.sabia-bar-storage { background: linear-gradient(90deg, #57831E, #2B845E); }
+.sabia-bar-r2a { background: linear-gradient(90deg, #C98A1A, #FDD177); }
+.sabia-bar-r2b { background: linear-gradient(90deg, #2B845E, #5FA876); }
+
+/* Classes semânticas para textos inline nas tabelas/cards */
+.eco-text-primary { color: var(--ink) !important; }
+.eco-text-brand { color: var(--eco-brand) !important; }
+.eco-text-sage { color: var(--eco-sage) !important; }
+.eco-text-gold { color: var(--eco-gold-ink) !important; }
+.eco-text-danger { color: var(--status-error) !important; }
+.eco-text-muted { color: var(--quiet) !important; }
+
+/* ==========================================================================
+   MODAL DE PERFIL E RODAPÉ
+   ========================================================================== */
+.modal-overlay {
+  background: rgba(16, 34, 27, 0.62);
+}
+
+.modal-card {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow-xl);
+}
+
+.modal-header {
+  background: var(--paper-subtle);
+  border-bottom: 1px solid var(--rule);
+}
+
+.modal-header-icon {
+  background: rgba(87, 131, 30, 0.14);
+  color: var(--eco-brand);
+  border: 1px solid rgba(87, 131, 30, 0.3);
+}
+
+.modal-title {
+  color: var(--ink);
+}
+
+.modal-subtitle,
+.avatar-presets-label,
+.photo-hint,
+.input-help-text {
+  color: var(--quiet);
+}
+
+.modal-close-btn {
+  color: var(--quiet);
+}
+
+.modal-close-btn:hover {
+  background: var(--paper-hover);
+  color: var(--ink);
+}
+
+.profile-avatar-large {
+  background: var(--eco-brand);
+  color: #FFF9ED;
+  border: 3px solid var(--eco-gold);
+}
+
+.btn-upload-photo {
+  background: #57831E;
+  color: #FFFFFF;
+  border: 1px solid #476D17;
+}
+
+.btn-upload-photo:hover {
+  background: #37541F;
+}
+
+.btn-remove-photo,
+.btn-modal-cancel {
+  background: var(--paper-subtle);
+  color: var(--ink);
+  border: 1px solid var(--input-border);
+}
+
+.btn-remove-photo:hover,
+.btn-modal-cancel:hover {
+  background: var(--paper-hover);
+}
+
+.btn-modal-save {
+  background: #57831E;
+  color: #FFFFFF;
+  border: 1px solid #476D17;
+}
+
+.btn-modal-save:hover {
+  background: #37541F;
+}
+
+[data-tema="escuro"] .btn-upload-photo,
+[data-tema="escuro"] .btn-modal-save {
+  background: #8BC34A;
+  color: #14221E;
+  border-color: #8BC34A;
+}
+
+.avatar-preset-btn {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+}
+
+.avatar-preset-btn:hover,
+.avatar-preset-btn.active {
+  border-color: var(--eco-brand);
+  background: var(--paper-hover);
+}
+
+.input-readonly {
+  background: var(--paper-subtle) !important;
+  color: var(--quiet) !important;
+}
+
+.profile-prototype-notice {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+  color: var(--text-secondary);
+}
+
+.modal-footer {
+  background: var(--paper-subtle);
+  border-top: 1px solid var(--rule);
+}
+
+.app-footer {
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+  color: var(--quiet);
+}
+
+.app-footer--auth {
+  background: transparent;
+  border-top: none;
+}
+
+.app-footer a {
+  color: var(--eco-brand-deep);
+}
+
+[data-tema="escuro"] .app-footer a {
+  color: var(--eco-teal);
+}
+
+.app-footer a:hover {
+  color: var(--eco-brand);
+}
+
+.app-footer-version {
+  background: var(--paper-subtle);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}

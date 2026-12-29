@@ -408,22 +408,59 @@
   }
 
   // ==========================================================================
-  // CONFIGURAÇÃO GLOBAL DO CHART.JS
+  // CONFIGURAÇÃO GLOBAL DO CHART.JS (PALETA ECOSSISTEMA GAIO / PAPAGAIO)
   // ==========================================================================
-  Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-  Chart.defaults.color = '#CBD5E1';
+  function getEcoPalette() {
+    if (window.PapagaioTheme && typeof window.PapagaioTheme.getPalette === 'function') {
+      return window.PapagaioTheme.getPalette();
+    }
+    return {
+      isDark: false,
+      primary: '#57831E',
+      primaryFill: 'rgba(87, 131, 30, 0.16)',
+      forest: '#37541F',
+      sage: '#2B845E',
+      sageFill: 'rgba(43, 132, 94, 0.15)',
+      gold: '#C98A1A',
+      goldSoft: '#FDD177',
+      goldFill: 'rgba(201, 138, 26, 0.16)',
+      olive: '#6B8E23',
+      teal: '#1F6F66',
+      slate: '#52655D',
+      danger: '#C44536',
+      warning: '#C97B10',
+      text: '#172620',
+      muted: '#506059',
+      grid: 'rgba(23, 38, 32, 0.08)',
+      gridSubtle: 'rgba(23, 38, 32, 0.05)',
+      surface: '#FFFEF9',
+      tooltipBg: '#172620',
+      tooltipBorder: '#57831E',
+      tooltipTitle: '#FFF9ED',
+      tooltipBody: '#E8F1E9',
+      gaugeTrack: 'rgba(23, 38, 32, 0.10)'
+    };
+  }
+
+  Chart.defaults.font.family = '"Aptos", "Segoe UI", "Inter", system-ui, sans-serif';
+  Chart.defaults.color = getEcoPalette().muted;
 
   // Instâncias dos gráficos Kanban
   let kanbanDonutChart = null;
   let disciplineBarChart = null;
   let healthGaugeChart = null;
   let timelineLineChart = null;
+  let lastKanbanSummary = null;
+  let lastEmaPayload = null;
+  let lastSabiaPayload = null;
 
   // ==========================================================================
   // MÓDULO KANBAN: DADOS AO VIVO VIA GET /api/kanban/summary
   // ==========================================================================
   function renderKanbanCharts(summary) {
     if (!summary) return;
+    lastKanbanSummary = summary;
+    const pal = getEcoPalette();
 
     // 1. KPIs
     const kpiPendingWeek = document.getElementById('kpiPendingWeek');
@@ -463,10 +500,10 @@
             labels: ['A Fazer', 'Em Andamento', 'Concluídas'],
             datasets: [{
               data: funnelValues,
-              backgroundColor: ['#F97316', '#3B82F6', '#10B981'],
-              hoverBackgroundColor: ['#EA580C', '#2563EB', '#059669'],
+              backgroundColor: [pal.gold, pal.primary, pal.sage],
+              hoverBackgroundColor: ['#B57910', pal.forest, '#174438'],
               borderWidth: 3,
-              borderColor: '#162032',
+              borderColor: pal.surface,
               hoverOffset: 6
             }]
           },
@@ -477,11 +514,11 @@
             plugins: {
               legend: { display: false },
               tooltip: {
-                backgroundColor: '#0B1120',
-                borderColor: '#3B82F6',
+                backgroundColor: pal.tooltipBg,
+                borderColor: pal.tooltipBorder,
                 borderWidth: 1.5,
-                titleColor: '#FFFFFF',
-                bodyColor: '#E2E8F0',
+                titleColor: pal.tooltipTitle,
+                bodyColor: pal.tooltipBody,
                 padding: 12,
                 cornerRadius: 8,
                 callbacks: {
@@ -504,7 +541,7 @@
     const discLabels = topDisciplines.map(d => d.tag.length > 28 ? `${d.tag.slice(0, 26)}…` : d.tag);
     const discCounts = topDisciplines.map(d => d.count);
     const discMax = Math.max(10, ...discCounts) + Math.max(2, Math.ceil(Math.max(10, ...discCounts) * 0.12));
-    const barColors = ['#3B82F6', '#10B981', '#F97316', '#60A5FA', '#34D399', '#A855F7', '#FBBF24', '#EC4899'];
+    const barColors = [pal.primary, pal.sage, pal.gold, pal.teal, pal.forest, pal.olive, '#D99B26', pal.slate];
 
     if (disciplineCanvas) {
       if (disciplineBarChart) {
@@ -532,11 +569,11 @@
             plugins: {
               legend: { display: false },
               tooltip: {
-                backgroundColor: '#0B1120',
-                borderColor: '#10B981',
+                backgroundColor: pal.tooltipBg,
+                borderColor: pal.tooltipBorder,
                 borderWidth: 1.5,
-                titleColor: '#FFFFFF',
-                bodyColor: '#E2E8F0',
+                titleColor: pal.tooltipTitle,
+                bodyColor: pal.tooltipBody,
                 padding: 10,
                 cornerRadius: 8,
                 callbacks: {
@@ -548,12 +585,12 @@
               x: {
                 beginAtZero: true,
                 max: discMax,
-                grid: { color: 'rgba(255, 255, 255, 0.08)' },
-                ticks: { color: '#94A3B8', font: { weight: '600' } }
+                grid: { color: pal.grid },
+                ticks: { color: pal.muted, font: { weight: '600' } }
               },
               y: {
                 grid: { display: false },
-                ticks: { color: '#FFFFFF', font: { weight: '700' } }
+                ticks: { color: pal.text, font: { weight: '700' } }
               }
             }
           }
@@ -584,7 +621,7 @@
             labels: ['No Prazo', 'Com Atraso'],
             datasets: [{
               data: gaugeVals,
-              backgroundColor: ['#10B981', '#F97316'],
+              backgroundColor: [pal.sage, pal.gold],
               borderWidth: 0,
               circumference: 180,
               rotation: -90
@@ -597,11 +634,11 @@
             plugins: {
               legend: { display: false },
               tooltip: {
-                backgroundColor: '#0B1120',
-                borderColor: '#10B981',
+                backgroundColor: pal.tooltipBg,
+                borderColor: pal.tooltipBorder,
                 borderWidth: 1.5,
-                titleColor: '#FFFFFF',
-                bodyColor: '#E2E8F0',
+                titleColor: pal.tooltipTitle,
+                bodyColor: pal.tooltipBody,
                 callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.raw} tarefas` }
               }
             }
@@ -660,26 +697,26 @@
               {
                 label: 'Tarefas Concluídas',
                 data: summary.timeline.completed,
-                borderColor: '#10B981',
-                backgroundColor: 'rgba(16, 185, 129, 0.18)',
+                borderColor: pal.sage,
+                backgroundColor: pal.sageFill,
                 borderWidth: 3,
                 fill: true,
                 tension: 0.35,
                 pointRadius: 5,
-                pointBackgroundColor: '#34D399',
-                pointBorderColor: '#059669',
+                pointBackgroundColor: pal.sage,
+                pointBorderColor: pal.surface,
                 pointBorderWidth: 2
               },
               {
                 label: 'Novas Demandas (API)',
                 data: summary.timeline.newDemands,
-                borderColor: '#3B82F6',
+                borderColor: pal.primary,
                 borderWidth: 2.5,
                 borderDash: [5, 5],
                 tension: 0.35,
                 pointRadius: 4,
-                pointBackgroundColor: '#60A5FA',
-                pointBorderColor: '#1D4ED8',
+                pointBackgroundColor: pal.primary,
+                pointBorderColor: pal.surface,
                 fill: false
               }
             ]
@@ -692,28 +729,28 @@
               legend: {
                 position: 'top',
                 align: 'end',
-                labels: { boxWidth: 12, usePointStyle: true, color: '#FFFFFF', font: { weight: '600' } }
+                labels: { boxWidth: 12, usePointStyle: true, color: pal.text, font: { weight: '600' } }
               },
               tooltip: {
-                backgroundColor: '#0B1120',
-                borderColor: '#3B82F6',
+                backgroundColor: pal.tooltipBg,
+                borderColor: pal.tooltipBorder,
                 borderWidth: 1.5,
-                titleColor: '#FFFFFF',
-                bodyColor: '#E2E8F0',
+                titleColor: pal.tooltipTitle,
+                bodyColor: pal.tooltipBody,
                 padding: 10,
                 cornerRadius: 8
               }
             },
-        scales: {
+            scales: {
               y: {
                 beginAtZero: true,
                 max: maxVal,
-                grid: { color: 'rgba(255, 255, 255, 0.08)' },
-                ticks: { color: '#94A3B8' }
+                grid: { color: pal.grid },
+                ticks: { color: pal.muted }
               },
               x: {
                 grid: { display: false },
-                ticks: { color: '#CBD5E1', font: { weight: '600' } }
+                ticks: { color: pal.text, font: { weight: '600' } }
               }
             }
           }
@@ -792,7 +829,7 @@
 
       return `
         <tr>
-          <td style="font-weight: 700; color: #93C5FD; white-space: nowrap;">#${escapeHtml(rawIdDisplay)}</td>
+          <td style="font-weight: 700; color: var(--eco-brand); white-space: nowrap;">#${escapeHtml(rawIdDisplay)}</td>
           <td>
             <span class="gaio-task-title-main">${escapeHtml(t.title)}</span>
             <span class="gaio-task-project-sub">${escapeHtml(t.projectName || t.tag)}</span>
@@ -808,7 +845,7 @@
           </td>
           <td style="font-size: 0.8rem; color: var(--text-secondary);">${escapeHtml(t.assignee || 'Não atribuído')}</td>
           <td style="white-space: nowrap;">
-            <span style="font-size: 0.76rem; color: #FDE68A; font-weight: 600;">${escapeHtml(prioLabel)}</span>
+            <span style="font-size: 0.76rem; color: var(--eco-gold-ink); font-weight: 600;">${escapeHtml(prioLabel)}</span>
             <div style="font-size: 0.74rem; color: var(--text-muted);">Valor: ${Number(t.valor || 0).toLocaleString('pt-BR')}</div>
           </td>
           <td style="white-space: nowrap; font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(createdFmt)}</td>
@@ -1059,7 +1096,7 @@
         </td>
         <td>
           <div class="live-bar-wrapper">
-            <span style="font-weight: 700; color: #FFFFFF; font-size: 0.85rem; min-width: 44px;">${app.currentCpu}%</span>
+            <span style="font-weight: 700; color: var(--ink); font-size: 0.85rem; min-width: 44px;">${app.currentCpu}%</span>
             <div class="live-bar-track">
               <div class="live-bar-fill-cpu" style="width: ${Math.min(100, app.currentCpu)}%;"></div>
             </div>
@@ -1067,26 +1104,26 @@
         </td>
         <td>
           <div class="live-bar-wrapper">
-            <span style="font-weight: 700; color: #C084FC; font-size: 0.85rem; min-width: 62px;">${app.currentRamGB} GB</span>
+            <span style="font-weight: 700; color: var(--eco-sage); font-size: 0.85rem; min-width: 62px;">${app.currentRamGB} GB</span>
             <div class="live-bar-track">
               <div class="live-bar-fill-ram" style="width: ${Math.min(100, app.currentRamPct)}%;"></div>
             </div>
           </div>
         </td>
         <td>
-          <span style="color: #34D399; font-weight: 600;">${app.cpu.min}%</span>
+          <span style="color: var(--eco-sage); font-weight: 600;">${app.cpu.min}%</span>
           <span style="color: var(--text-muted); margin: 0 4px;">/</span>
-          <span style="color: #34D399; font-weight: 600;">${app.ram.min} GB</span>
+          <span style="color: var(--eco-sage); font-weight: 600;">${app.ram.min} GB</span>
         </td>
         <td>
-          <span style="color: #60A5FA; font-weight: 700;">${app.cpu.avg}%</span>
+          <span style="color: var(--eco-brand); font-weight: 700;">${app.cpu.avg}%</span>
           <span style="color: var(--text-muted); margin: 0 4px;">/</span>
-          <span style="color: #60A5FA; font-weight: 700;">${app.ram.avg} GB</span>
+          <span style="color: var(--eco-brand); font-weight: 700;">${app.ram.avg} GB</span>
         </td>
         <td>
-          <span style="color: #F87171; font-weight: 800;">${app.cpu.max}%</span>
+          <span style="color: var(--status-error); font-weight: 800;">${app.cpu.max}%</span>
           <span style="color: var(--text-muted); margin: 0 4px;">/</span>
-          <span style="color: #F87171; font-weight: 800;">${app.ram.max} GB</span>
+          <span style="color: var(--status-error); font-weight: 800;">${app.ram.max} GB</span>
         </td>
         <td>
           <button type="button" class="btn-filter-app" data-filter-app-id="${escapeHtml(app.id)}">
@@ -1118,21 +1155,22 @@
   function renderTelemetryChart(payload) {
     if (!telemetryCanvas || !payload) return;
 
+    const pal = getEcoPalette();
     const ctx = telemetryCanvas.getContext('2d');
     const { labels, series, stats } = payload;
     const maxRamCapacity = stats.ram.capacityGB;
 
     const gradientCpu = ctx.createLinearGradient(0, 0, 0, 350);
-    gradientCpu.addColorStop(0, 'rgba(0, 229, 255, 0.40)');
-    gradientCpu.addColorStop(1, 'rgba(0, 229, 255, 0.00)');
+    gradientCpu.addColorStop(0, pal.primaryFill);
+    gradientCpu.addColorStop(1, 'rgba(87, 131, 30, 0.00)');
 
     const gradientRam = ctx.createLinearGradient(0, 0, 0, 350);
-    gradientRam.addColorStop(0, 'rgba(168, 85, 247, 0.40)');
-    gradientRam.addColorStop(1, 'rgba(168, 85, 247, 0.00)');
+    gradientRam.addColorStop(0, pal.sageFill);
+    gradientRam.addColorStop(1, 'rgba(43, 132, 94, 0.00)');
 
     const gradientUsers = ctx.createLinearGradient(0, 0, 0, 350);
-    gradientUsers.addColorStop(0, 'rgba(251, 191, 36, 0.35)');
-    gradientUsers.addColorStop(1, 'rgba(251, 191, 36, 0.00)');
+    gradientUsers.addColorStop(0, pal.goldFill);
+    gradientUsers.addColorStop(1, 'rgba(201, 138, 26, 0.00)');
 
     const datasets = [];
     const isUsersOnly = currentMetricMode === 'users';
@@ -1141,15 +1179,15 @@
       datasets.push({
         label: 'Uso de Processador (CPU %)',
         data: series.cpu,
-        borderColor: '#00E5FF',
+        borderColor: pal.primary,
         backgroundColor: gradientCpu,
         borderWidth: 3,
         fill: true,
         tension: 0.38,
         pointRadius: 4,
         pointHoverRadius: 7,
-        pointBackgroundColor: '#00E5FF',
-        pointBorderColor: '#0B1120',
+        pointBackgroundColor: pal.primary,
+        pointBorderColor: pal.surface,
         pointBorderWidth: 2,
         yAxisID: 'y'
       });
@@ -1159,15 +1197,15 @@
       datasets.push({
         label: 'Uso de Memória RAM (% alocada)',
         data: series.ramPct,
-        borderColor: '#A855F7',
+        borderColor: pal.sage,
         backgroundColor: gradientRam,
         borderWidth: 3,
         fill: true,
         tension: 0.38,
         pointRadius: 4,
         pointHoverRadius: 7,
-        pointBackgroundColor: '#C084FC',
-        pointBorderColor: '#0B1120',
+        pointBackgroundColor: pal.sage,
+        pointBorderColor: pal.surface,
         pointBorderWidth: 2,
         yAxisID: 'y'
       });
@@ -1177,15 +1215,15 @@
       datasets.push({
         label: 'Número de Usuários Ativos',
         data: series.users,
-        borderColor: '#FBBF24',
+        borderColor: pal.gold,
         backgroundColor: gradientUsers,
         borderWidth: 3,
         fill: true,
         tension: 0.35,
         pointRadius: 4,
         pointHoverRadius: 7,
-        pointBackgroundColor: '#FBBF24',
-        pointBorderColor: '#0B1120',
+        pointBackgroundColor: pal.gold,
+        pointBorderColor: pal.surface,
         pointBorderWidth: 2,
         yAxisID: 'y'
       });
@@ -1195,9 +1233,9 @@
       ? {
           beginAtZero: true,
           suggestedMax: Math.max(100, Math.ceil((stats.users.max || 100) * 1.15)),
-          grid: { color: 'rgba(255, 255, 255, 0.06)' },
+          grid: { color: pal.grid },
           ticks: {
-            color: '#FBBF24',
+            color: pal.gold,
             font: { weight: '600' },
             callback: (val) => `${val} usr`
           }
@@ -1205,9 +1243,9 @@
       : {
           beginAtZero: true,
           max: 100,
-          grid: { color: 'rgba(255, 255, 255, 0.06)' },
+          grid: { color: pal.grid },
           ticks: {
-            color: '#94A3B8',
+            color: pal.muted,
             font: { weight: '600' },
             stepSize: 20,
             callback: (val) => `${val}%`
@@ -1231,6 +1269,10 @@
       telemetryChart.data.labels = labels;
       telemetryChart.data.datasets = datasets;
       telemetryChart.options.scales.y = yAxisConfig;
+      telemetryChart.options.scales.x.grid.color = pal.gridSubtle;
+      telemetryChart.options.scales.x.ticks.color = pal.text;
+      telemetryChart.options.plugins.tooltip.backgroundColor = pal.tooltipBg;
+      telemetryChart.options.plugins.tooltip.borderColor = pal.tooltipBorder;
       telemetryChart.options.plugins.tooltip.callbacks.label = tooltipCallback;
       telemetryChart.update();
       return;
@@ -1246,13 +1288,13 @@
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: '#0B1120',
-            borderColor: '#3B82F6',
+            backgroundColor: pal.tooltipBg,
+            borderColor: pal.tooltipBorder,
             borderWidth: 1.5,
             titleFont: { size: 13, weight: 'bold' },
-            titleColor: '#FFFFFF',
+            titleColor: pal.tooltipTitle,
             bodyFont: { size: 12 },
-            bodyColor: '#E2E8F0',
+            bodyColor: pal.tooltipBody,
             padding: 12,
             cornerRadius: 8,
             callbacks: { label: tooltipCallback }
@@ -1261,8 +1303,8 @@
         scales: {
           y: yAxisConfig,
           x: {
-            grid: { color: 'rgba(255, 255, 255, 0.04)' },
-            ticks: { color: '#CBD5E1', font: { weight: '600' } }
+            grid: { color: pal.gridSubtle },
+            ticks: { color: pal.text, font: { weight: '600' } }
           }
         }
       }
@@ -1377,11 +1419,11 @@
         return `
           <tr>
             <td style="white-space: nowrap; font-weight: 600;">${escapeHtml(timeStr)}</td>
-            <td style="text-transform: uppercase; font-size: 0.78rem; font-weight: 700; color: #93C5FD;">${escapeHtml(log.domain)}</td>
+            <td style="text-transform: uppercase; font-size: 0.78rem; font-weight: 700; color: var(--eco-brand);">${escapeHtml(log.domain)}</td>
             <td><span class="endpoint-code-pill">${escapeHtml(log.endpoint)}</span></td>
             <td><span class="ingestion-status-pill ${statusCls}">${escapeHtml(log.status)}</span></td>
             <td style="white-space: nowrap;">${log.latency_ms} ms</td>
-            <td style="font-weight: 700; color: #34D399;">+${log.records_ingested}</td>
+            <td style="font-weight: 700; color: var(--eco-sage);">+${log.records_ingested}</td>
           </tr>
         `;
       }).join('');
@@ -1854,6 +1896,8 @@
   }
 
   function renderEmaCharts(payload) {
+    lastEmaPayload = payload;
+    const pal = getEcoPalette();
     const resumo = payload.resumo || {};
     const history = Array.isArray(payload.history) ? payload.history : [];
     const analytics = payload.analytics || {};
@@ -1870,7 +1914,7 @@
         resumo.recusadas || 0,
         resumo.apagadas || 0
       ];
-      const statusColors = ['#60A5FA', '#A855F7', '#F59E0B', '#10B981', '#EF4444', '#64748B'];
+      const statusColors = [pal.primary, pal.teal, pal.gold, pal.sage, pal.danger, pal.slate];
 
       if (emaStatusDonutChart) {
         emaStatusDonutChart.data.datasets[0].data = statusValues;
@@ -1883,7 +1927,7 @@
             datasets: [{
               data: statusValues,
               backgroundColor: statusColors,
-              borderColor: '#162032',
+              borderColor: pal.surface,
               borderWidth: 2,
               hoverOffset: 6
             }]
@@ -1895,7 +1939,7 @@
             plugins: {
               legend: {
                 position: 'bottom',
-                labels: { color: '#CBD5E1', boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
+                labels: { color: pal.text, boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
               }
             }
           }
@@ -1931,8 +1975,8 @@
               {
                 label: 'Aguardando Análise',
                 data: evoQueue,
-                borderColor: '#60A5FA',
-                backgroundColor: 'rgba(96, 165, 250, 0.14)',
+                borderColor: pal.primary,
+                backgroundColor: pal.primaryFill,
                 borderWidth: 2.5,
                 tension: 0.3,
                 fill: true,
@@ -1941,8 +1985,8 @@
               {
                 label: 'Em Análise',
                 data: evoAnalise,
-                borderColor: '#A855F7',
-                backgroundColor: 'rgba(168, 85, 247, 0.14)',
+                borderColor: pal.sage,
+                backgroundColor: pal.sageFill,
                 borderWidth: 2.5,
                 tension: 0.3,
                 fill: true,
@@ -1951,8 +1995,8 @@
               {
                 label: 'Em Diligência',
                 data: evoDilig,
-                borderColor: '#F59E0B',
-                backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                borderColor: pal.gold,
+                backgroundColor: pal.goldFill,
                 borderWidth: 2.5,
                 tension: 0.3,
                 fill: true,
@@ -1967,18 +2011,18 @@
             plugins: {
               legend: {
                 position: 'bottom',
-                labels: { color: '#CBD5E1', boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
+                labels: { color: pal.text, boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
               }
             },
             scales: {
               y: {
                 beginAtZero: true,
-                ticks: { color: '#94A3B8', precision: 0 },
-                grid: { color: 'rgba(255,255,255,0.06)' }
+                ticks: { color: pal.muted, precision: 0 },
+                grid: { color: pal.grid }
               },
               x: {
-                ticks: { color: '#CBD5E1', maxTicksLimit: 8 },
-                grid: { color: 'rgba(255,255,255,0.04)' }
+                ticks: { color: pal.text, maxTicksLimit: 8 },
+                grid: { color: pal.gridSubtle }
               }
             }
           }
@@ -2002,9 +2046,9 @@
           data: {
             labels: monthly.labels,
             datasets: [
-              { label: 'Aprovadas', data: monthly.aprovadas, backgroundColor: '#10B981', borderRadius: 4 },
-              { label: 'Reprovadas', data: monthly.reprovadas, backgroundColor: '#EF4444', borderRadius: 4 },
-              { label: 'Canceladas', data: monthly.canceladas, backgroundColor: '#64748B', borderRadius: 4 }
+              { label: 'Aprovadas', data: monthly.aprovadas, backgroundColor: pal.primary, borderRadius: 4 },
+              { label: 'Reprovadas', data: monthly.reprovadas, backgroundColor: pal.danger, borderRadius: 4 },
+              { label: 'Canceladas', data: monthly.canceladas, backgroundColor: pal.slate, borderRadius: 4 }
             ]
           },
           options: {
@@ -2013,17 +2057,17 @@
             plugins: {
               legend: {
                 position: 'bottom',
-                labels: { color: '#CBD5E1', boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
+                labels: { color: pal.text, boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
               }
             },
             scales: {
               y: {
                 beginAtZero: true,
-                ticks: { color: '#94A3B8', precision: 0 },
-                grid: { color: 'rgba(255,255,255,0.06)' }
+                ticks: { color: pal.muted, precision: 0 },
+                grid: { color: pal.grid }
               },
               x: {
-                ticks: { color: '#CBD5E1' },
+                ticks: { color: pal.text },
                 grid: { display: false }
               }
             }
@@ -2051,7 +2095,7 @@
             datasets: [{
               label: 'Demandas recusadas',
               data: counts,
-              backgroundColor: ['#DC2626', '#EF4444', '#F97316', '#F59E0B'],
+              backgroundColor: [pal.danger, '#D96B43', pal.warning, pal.gold],
               borderRadius: 6
             }]
           },
@@ -2062,11 +2106,11 @@
             scales: {
               y: {
                 beginAtZero: true,
-                ticks: { color: '#94A3B8', precision: 0 },
-                grid: { color: 'rgba(255,255,255,0.06)' }
+                ticks: { color: pal.muted, precision: 0 },
+                grid: { color: pal.grid }
               },
               x: {
-                ticks: { color: '#CBD5E1', font: { weight: '600' } },
+                ticks: { color: pal.text, font: { weight: '600' } },
                 grid: { display: false }
               }
             }
@@ -2197,11 +2241,11 @@
 
     emaAprovadasTableBody.innerHTML = items.map(item => `
       <tr>
-        <td style="font-weight: 700; color: #93C5FD; white-space: nowrap;">#${escapeHtml(item.id)}</td>
+        <td style="font-weight: 700; color: var(--eco-brand); white-space: nowrap;">#${escapeHtml(item.id)}</td>
         <td><span class="gaio-task-title-main">${escapeHtml(item.nome)}</span></td>
         <td>${renderNaturezaPill(item.natureza)}</td>
         <td style="white-space: nowrap; font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(formatUtcToLocal(item.criadaEm))}</td>
-        <td style="white-space: nowrap; font-size: 0.8rem; color: #6EE7B7; font-weight: 600;">${escapeHtml(formatUtcToLocal(item.aprovadaEm))}</td>
+        <td style="white-space: nowrap; font-size: 0.8rem; color: var(--eco-sage); font-weight: 600;">${escapeHtml(formatUtcToLocal(item.aprovadaEm))}</td>
         <td style="white-space: nowrap; font-size: 0.82rem; font-weight: 600;">${escapeHtml(formatDurationHours(item.leadTimeHours))}</td>
       </tr>
     `).join('');
@@ -2224,12 +2268,12 @@
         ? '<span class="ingestion-status-pill status-error">REPROVADA</span>'
         : '<span class="ingestion-status-pill status-fallback">CANCELADA</span>';
       const notaCell = item.nota !== null && item.nota !== undefined
-        ? `<strong style="color: #F87171;">${Number(item.nota).toFixed(1).replace('.', ',')}</strong>`
+        ? `<strong style="color: var(--status-error);">${Number(item.nota).toFixed(1).replace('.', ',')}</strong>`
         : '<span style="color: var(--text-muted);">--</span>';
 
       return `
         <tr>
-          <td style="font-weight: 700; color: #94A3B8; white-space: nowrap;">#${escapeHtml(item.id)}</td>
+          <td style="font-weight: 700; color: var(--text-muted); white-space: nowrap;">#${escapeHtml(item.id)}</td>
           <td>${statusPill}</td>
           <td>${renderNaturezaPill(item.natureza)}</td>
           <td style="white-space: nowrap;">${notaCell}</td>
@@ -2418,6 +2462,8 @@
   }
 
   function renderSabiaCharts(payload) {
+    lastSabiaPayload = payload;
+    const pal = getEcoPalette();
     const m = payload.metrics;
     const analytics = payload.analytics || {};
 
@@ -2442,8 +2488,8 @@
             labels: ['Pendentes', 'Processando', 'Concluídas', 'Recusadas', 'Falhas Temporárias'],
             datasets: [{
               data: impValues,
-              backgroundColor: ['#60A5FA', '#A855F7', '#10B981', '#EF4444', '#F59E0B'],
-              borderColor: '#162032',
+              backgroundColor: [pal.primary, pal.teal, pal.sage, pal.danger, pal.gold],
+              borderColor: pal.surface,
               borderWidth: 2,
               hoverOffset: 6
             }]
@@ -2455,7 +2501,7 @@
             plugins: {
               legend: {
                 position: 'bottom',
-                labels: { color: '#CBD5E1', boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
+                labels: { color: pal.text, boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
               }
             }
           }
@@ -2485,7 +2531,7 @@
             datasets: [{
               label: 'Respostas HTTP (JVM atual)',
               data: httpValues,
-              backgroundColor: ['#10B981', '#38BDF8', '#F59E0B', '#EF4444', '#94A3B8'],
+              backgroundColor: [pal.sage, pal.teal, pal.gold, pal.danger, pal.slate],
               borderRadius: 6
             }]
           },
@@ -2496,11 +2542,11 @@
             scales: {
               y: {
                 beginAtZero: true,
-                ticks: { color: '#94A3B8', precision: 0 },
-                grid: { color: 'rgba(255,255,255,0.06)' }
+                ticks: { color: pal.muted, precision: 0 },
+                grid: { color: pal.grid }
               },
               x: {
-                ticks: { color: '#CBD5E1', font: { weight: '600' } },
+                ticks: { color: pal.text, font: { weight: '600' } },
                 grid: { display: false }
               }
             }
@@ -2549,8 +2595,8 @@
               {
                 label: 'Latência Fim a Fim — Papagaio (ms)',
                 data: papagaioLatSeries,
-                borderColor: '#00E5FF',
-                backgroundColor: 'rgba(0, 229, 255, 0.14)',
+                borderColor: pal.primary,
+                backgroundColor: pal.primaryFill,
                 borderWidth: 2.5,
                 tension: 0.3,
                 fill: true,
@@ -2559,8 +2605,8 @@
               {
                 label: 'Proc. Interno Médio — Δ mesma JVM (ms/req)',
                 data: jvmInternalSeries,
-                borderColor: '#A855F7',
-                backgroundColor: 'rgba(168, 85, 247, 0.12)',
+                borderColor: pal.gold,
+                backgroundColor: pal.goldFill,
                 borderWidth: 2.5,
                 tension: 0.25,
                 spanGaps: false,
@@ -2576,18 +2622,18 @@
             plugins: {
               legend: {
                 position: 'bottom',
-                labels: { color: '#CBD5E1', boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
+                labels: { color: pal.text, boxWidth: 12, padding: 12, font: { size: 11, weight: '600' } }
               }
             },
             scales: {
               y: {
                 beginAtZero: true,
-                ticks: { color: '#94A3B8', callback: (v) => `${v} ms` },
-                grid: { color: 'rgba(255,255,255,0.06)' }
+                ticks: { color: pal.muted, callback: (v) => `${v} ms` },
+                grid: { color: pal.grid }
               },
               x: {
-                ticks: { color: '#CBD5E1', maxTicksLimit: 10 },
-                grid: { color: 'rgba(255,255,255,0.04)' }
+                ticks: { color: pal.text, maxTicksLimit: 10 },
+                grid: { color: pal.gridSubtle }
               }
             }
           }
@@ -2719,9 +2765,9 @@
         ];
         sabiaRollingWindowsBody.innerHTML = rows.map(r => `
           <tr>
-            <td style="font-weight: 700; color: #FFFFFF;">${escapeHtml(r.label)}</td>
-            <td style="font-weight: 800; color: #00E5FF;">${Number(w24[r.k] || 0).toLocaleString('pt-BR')}</td>
-            <td style="font-weight: 800; color: #6EE7B7;">${Number(w30[r.k] || 0).toLocaleString('pt-BR')}</td>
+            <td style="font-weight: 700; color: var(--ink);">${escapeHtml(r.label)}</td>
+            <td style="font-weight: 800; color: var(--eco-brand);">${Number(w24[r.k] || 0).toLocaleString('pt-BR')}</td>
+            <td style="font-weight: 800; color: var(--eco-sage);">${Number(w30[r.k] || 0).toLocaleString('pt-BR')}</td>
             <td style="font-size: 0.78rem; color: var(--text-muted);">${escapeHtml(r.note)}</td>
           </tr>
         `).join('');
@@ -2843,6 +2889,29 @@
       }
     });
   }
+
+  // Re-estiliza todos os gráficos Chart.js ao alternar Modo Claro / Escuro
+  window.addEventListener('papagaio:themechange', () => {
+    Chart.defaults.color = getEcoPalette().muted;
+    const destroyChart = (ref) => { if (ref) ref.destroy(); return null; };
+    kanbanDonutChart = destroyChart(kanbanDonutChart);
+    disciplineBarChart = destroyChart(disciplineBarChart);
+    healthGaugeChart = destroyChart(healthGaugeChart);
+    timelineLineChart = destroyChart(timelineLineChart);
+    telemetryChart = destroyChart(telemetryChart);
+    emaStatusDonutChart = destroyChart(emaStatusDonutChart);
+    emaEvolutionLineChart = destroyChart(emaEvolutionLineChart);
+    emaMonthlyBarChart = destroyChart(emaMonthlyBarChart);
+    emaGradesBarChart = destroyChart(emaGradesBarChart);
+    sabiaImportsChart = destroyChart(sabiaImportsChart);
+    sabiaHttpStatusChart = destroyChart(sabiaHttpStatusChart);
+    sabiaLatencyChart = destroyChart(sabiaLatencyChart);
+
+    if (lastKanbanSummary) renderKanbanCharts(lastKanbanSummary);
+    if (lastTelemetryPayload) renderTelemetryChart(lastTelemetryPayload);
+    if (lastEmaPayload) renderEmaCharts(lastEmaPayload);
+    if (lastSabiaPayload) renderSabiaCharts(lastSabiaPayload);
+  });
 
   // ==========================================================================
   // INICIALIZAÇÃO E POLLING EM TEMPO REAL

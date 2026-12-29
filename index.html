@@ -3,20 +3,31 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Papagaio | Autenticação</title>
-  
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="assets/favicon.png">
-  
-  <!-- Fonte Inter -->
+  <meta name="color-scheme" content="light dark">
+  <title>PAPAGAIO | Autenticação — Ecossistema GAIO</title>
+
+  <!-- Favicons Oficiais PAPAGAIO -->
+  <link rel="icon" href="assets/favicon.ico" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+
+  <!-- Fonte Inter (fallback para Aptos / Segoe UI do Ecossistema GAIO) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
-  <!-- Estilos Globais -->
+
+  <!-- Estilos Globais + Identidade Visual Oficial do Ecossistema GAIO -->
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/ecosystem-theme.css">
+  <script src="js/theme.js"></script>
 </head>
 <body class="auth-page">
+
+  <!-- Alternador de Tema (Claro / Escuro — padrão Ecossistema GAIO) -->
+  <button type="button" class="nav-theme-btn auth-theme-float" data-theme-toggle aria-label="Ativar modo escuro" title="Ativar modo escuro" aria-pressed="false">
+    <svg class="tema-lua" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 14.3A9 9 0 0 1 9.7 3.1 9 9 0 1 0 20.9 14.3Z"/></svg>
+    <svg class="tema-sol" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.5 1.5m11.2 11.2 1.5 1.5m0-14.2-1.5 1.5M6.4 17.6l-1.5 1.5"/></svg>
+  </button>
 
   <!-- Container de Toasts para Alertas e Código de Verificação -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
@@ -28,34 +39,34 @@
     <aside class="auth-banner" aria-label="Apresentação Institucional">
       <div class="banner-header">
         <div class="banner-brand">
-          <img src="assets/logo.png" alt="Logotipo do PAPAGaio" class="banner-logo-img">
+          <img src="assets/simbolo.svg" alt="Símbolo oficial do PAPAGAIO" class="banner-logo-img">
           <div class="brand-text-block">
-            <span class="brand-main-name">Papa<span class="brand-accent-text">gaio</span></span>
-            <span class="brand-tagline">ANALYTICS • ECOSSISTEMA GAIO</span>
+            <span class="brand-main-name">PAPA<span class="brand-accent-text">GAIO</span></span>
+            <span class="brand-tagline">MÉTRICAS E ANÁLISE DE DADOS • ECOSSISTEMA GAIO</span>
           </div>
         </div>
       </div>
 
       <div class="banner-content">
-        <span class="banner-tag">Inteligência Educacional</span>
-        <h1 class="banner-title">Monitore sua jornada acadêmica com <span>precisão</span>.</h1>
+        <span class="banner-tag">Ecossistema GAIO • UEG</span>
+        <h1 class="banner-title">Métricas e análise de dados com <span>precisão</span>.</h1>
         <p class="banner-desc">
-          Consolidação inteligente do fluxo Kanban, controle de prazos por disciplina e saúde das entregas integradas ao ecossistema Gaio.
+          Painel Analítico de Performance e Acompanhamento integrado ao GAIO, EMA e Sabiá para monitorar métricas, demandas e desempenho em um só lugar.
         </p>
       </div>
 
       <div class="banner-features">
         <div class="banner-feature-item">
           <span class="feature-check">✓</span>
-          <span>Visão analítica em tempo real do Funil de Tarefas</span>
+          <span>Telemetria de infraestrutura, CPU, RAM e usuários</span>
         </div>
         <div class="banner-feature-item">
           <span class="feature-check">✓</span>
-          <span>Mapeamento de esforço e carga por disciplina</span>
+          <span>Fluxo Kanban integrado ao GAIO SSO Bridge</span>
         </div>
         <div class="banner-feature-item">
           <span class="feature-check">✓</span>
-          <span>Termômetro de prazos e antecipação de gargalos</span>
+          <span>Indicadores oficiais do EMA e monitoramento do Sabiá</span>
         </div>
       </div>
     </aside>
@@ -65,8 +76,7 @@
       
       <!-- Logotipo exclusivo para Smartphones -->
       <div class="mobile-logo-header">
-        <img src="assets/logo.png" alt="Logotipo do PAPAGaio" class="mobile-logo-img">
-        <span class="mobile-brand-title">Papa<span>gaio</span></span>
+        <img src="assets/logo.svg" alt="PAPAGAIO — Métricas e análise de dados" class="mobile-brand-logo-lockup">
       </div>
 
       <!-- ==========================================
@@ -333,7 +343,7 @@
         <span class="app-footer-sep" aria-hidden="true">•</span>
         <a href="https://github.com/papagaio-ueg/papagaio/" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
-      <span class="app-footer-version" title="Versão atual da aplicação">Papagaio v1.0.2</span>
+      <span class="app-footer-version" title="Versão atual da aplicação">PAPAGAIO v1.1.0</span>
     </div>
   </footer>
 

@@ -4,18 +4,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Papagaio | Dashboard Analítico</title>
+  <meta name="color-scheme" content="light dark">
+  <title>PAPAGAIO | Métricas e Análise de Dados — Ecossistema GAIO</title>
 
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <!-- Favicons Oficiais PAPAGAIO -->
+  <link rel="icon" href="assets/favicon.ico" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
 
-  <!-- Fonte Inter -->
+  <!-- Fonte Inter (fallback para Aptos / Segoe UI do Ecossistema GAIO) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Estilos Globais -->
+  <!-- Estilos Globais + Identidade Visual Oficial do Ecossistema GAIO -->
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/ecosystem-theme.css">
+  <script src="js/theme.js"></script>
 
   <!-- Chart.js via CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -26,15 +31,14 @@
   <!-- Container de Toasts para Notificações Flutuantes -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <!-- Barra de Navegação Superior (Header) -->
+  <!-- Barra de Navegação Superior (Header — padrão Ecossistema GAIO) -->
   <header class="top-navbar" role="banner">
     <div class="nav-brand">
-      <img src="assets/logo.png" alt="PAPAGaio" class="nav-brand-logo-img">
+      <img src="assets/simbolo.svg" alt="PAPAGAIO" class="nav-brand-logo-img">
       <div class="brand-text-block">
-        <span class="brand-main-name" style="font-size: 1.35rem;">Papa<span class="brand-accent-text">gaio</span></span>
+        <span class="nav-brand-title">PAPAGAIO</span>
+        <span class="nav-brand-sub">MÉTRICAS E ANÁLISE DE DADOS • v1.1.0</span>
       </div>
-      <div class="nav-divider" aria-hidden="true"></div>
-      <span class="nav-badge">Ecossistema Gaio</span>
     </div>
 
     <!-- Alternador de Abas de Visão (Telemetria & Infra vs Fluxo Kanban) -->
@@ -73,8 +77,14 @@
       </button>
     </nav>
 
-    <!-- Perfil e Logout -->
+    <!-- Tema, Perfil e Logout -->
     <div class="nav-user-actions">
+      <!-- Alternador de Tema (Modo Claro / Escuro — padrão Ecossistema GAIO) -->
+      <button type="button" class="nav-theme-btn" id="btnToggleTheme" data-theme-toggle aria-label="Ativar modo escuro" title="Ativar modo escuro" aria-pressed="false">
+        <svg class="tema-lua" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 14.3A9 9 0 0 1 9.7 3.1 9 9 0 1 0 20.9 14.3Z"/></svg>
+        <svg class="tema-sol" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.5 1.5m11.2 11.2 1.5 1.5m0-14.2-1.5 1.5M6.4 17.6l-1.5 1.5"/></svg>
+      </button>
+
       <!-- Botão Interativo do Perfil (Abre o Modal de Configurações) -->
       <button type="button" class="user-profile-badge" id="btnOpenProfile" title="Clique para editar seu perfil (Foto e Nome)" aria-haspopup="dialog" aria-expanded="false" aria-controls="profileModal">
         <div class="user-avatar" id="userAvatar" aria-hidden="true">U</div>
@@ -210,7 +220,7 @@
       <section class="telemetry-stats-section" aria-label="Estatísticas de Consumo">
         <div class="telemetry-stats-header">
           <h3 class="telemetry-section-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00E5FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--eco-brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 20V10"></path>
               <path d="M12 20V4"></path>
               <path d="M6 20v-6"></path>
@@ -226,7 +236,7 @@
           <article class="stat-category-box box-cpu">
             <div class="stat-category-header">
               <div class="stat-category-title">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00E5FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--eco-brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
                   <rect x="9" y="9" width="6" height="6"></rect>
                   <line x1="9" y1="1" x2="9" y2="4"></line>
@@ -280,7 +290,7 @@
           <article class="stat-category-box box-ram">
             <div class="stat-category-header">
               <div class="stat-category-title">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--eco-sage)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M6 19v-3"></path>
                   <path d="M10 19v-3"></path>
                   <path d="M14 19v-3"></path>
@@ -329,7 +339,7 @@
           <article class="stat-category-box box-users">
             <div class="stat-category-header">
               <div class="stat-category-title">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--eco-gold-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                   <circle cx="9" cy="7" r="4"></circle>
                   <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
@@ -414,7 +424,7 @@
         <article class="drivy-realtime-card">
           <div class="drivy-realtime-header">
             <h4 class="realtime-title">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00E5FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--eco-brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
                 <polyline points="12 6 12 12 16 14"></polyline>
               </svg>
@@ -447,7 +457,7 @@
                     <!-- +90deg (87.5%) -->
                     <line x1="120.0" y1="70.0" x2="126.0" y2="70.0" />
                     <!-- +120deg (100% fim) -->
-                    <line x1="113.3" y1="95.0" x2="118.5" y2="98.0" stroke="#F87171" />
+                    <line x1="113.3" y1="95.0" x2="118.5" y2="98.0" stroke="var(--status-error)" />
                   </g>
                   <!-- Trilha de fundo (240 graus de varredura, com abertura na base) -->
                   <circle class="dial-track-circle" cx="70" cy="70" r="52" transform="rotate(150 70 70)" stroke-dasharray="217.8 108.9" stroke-linecap="round"></circle>
@@ -476,7 +486,7 @@
                     <line x1="95.0" y1="26.7" x2="98.0" y2="21.5" />
                     <line x1="113.3" y1="45.0" x2="118.5" y2="42.0" />
                     <line x1="120.0" y1="70.0" x2="126.0" y2="70.0" />
-                    <line x1="113.3" y1="95.0" x2="118.5" y2="98.0" stroke="#F87171" />
+                    <line x1="113.3" y1="95.0" x2="118.5" y2="98.0" stroke="var(--status-error)" />
                   </g>
                   <!-- Trilha de fundo (240 graus de varredura) -->
                   <circle class="dial-track-circle" cx="70" cy="70" r="52" transform="rotate(150 70 70)" stroke-dasharray="217.8 108.9" stroke-linecap="round"></circle>
@@ -488,23 +498,23 @@
                 <div class="dial-needle-hub"></div>
               </div>
               <div class="dial-digital-reading" id="ramDialValue">54%</div>
-              <div class="dial-metric-type" style="color: #C084FC;">RAM Atual</div>
+              <div class="dial-metric-type">RAM Atual</div>
             </div>
           </div>
 
           <!-- Métricas Complementares (Uptime, Requisições e Usuários) -->
-          <div class="server-meta-row" style="justify-content: space-around; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06);">
+          <div class="server-meta-row" style="justify-content: space-around; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule);">
             <div class="server-meta-item">
               <span>Uptime:</span>
-              <strong style="color: #34D399;" id="liveUptimeDisplay">99.98%</strong>
+              <strong class="eco-text-sage" id="liveUptimeDisplay">99.98%</strong>
             </div>
             <div class="server-meta-item">
               <span>Requisições:</span>
-              <strong style="color: #00E5FF;" id="liveRequestsDisplay">1.450 req/s</strong>
+              <strong class="eco-text-brand" id="liveRequestsDisplay">1.450 req/s</strong>
             </div>
             <div class="server-meta-item">
               <span>Usuários Ativos:</span>
-              <strong style="color: #FBBF24;" id="liveUsersDisplay">842 online</strong>
+              <strong class="eco-text-gold" id="liveUsersDisplay">842 online</strong>
             </div>
           </div>
         </article>
@@ -514,7 +524,7 @@
           <div class="temp-gauge-wrapper">
             <div class="temp-title-row">
               <span>Temperatura da CPU</span>
-              <strong style="color: #34D399;" id="tempReadingText">41°C • Normal</strong>
+              <strong class="eco-text-sage" id="tempReadingText">41°C • Normal</strong>
             </div>
             <!-- Slider com escala graduada linear perfeitamente alinhada (20°C a 100°C) -->
             <div class="temp-horizontal-slider" aria-hidden="true">
@@ -549,7 +559,7 @@
         <div class="telemetry-chart-header">
           <div class="chart-header-left">
             <h3>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00E5FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--eco-brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
               </svg>
               <span>Uso de Memória RAM e Processador (CPU)</span>
@@ -585,7 +595,7 @@
         <div class="gaio-users-header">
           <div class="chart-header-left">
             <h3>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--eco-gold-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                 <circle cx="9" cy="7" r="4"></circle>
                 <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
@@ -985,7 +995,7 @@
       <div class="gaio-users-header">
         <div class="chart-header-left">
           <h3>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--eco-sage)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M9 11l3 3L22 4"></path>
               <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
             </svg>
@@ -1186,7 +1196,7 @@
         <div class="gaio-users-header">
           <div class="chart-header-left">
             <h3>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--eco-sage)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                 <polyline points="22 4 12 14.01 9 11.01"></polyline>
               </svg>
@@ -1236,7 +1246,7 @@
         <div class="gaio-users-header">
           <div class="chart-header-left">
             <h3>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--status-error)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
                 <line x1="15" y1="9" x2="9" y2="15"></line>
                 <line x1="9" y1="9" x2="15" y2="15"></line>
@@ -1370,7 +1380,7 @@
         <div class="gaio-users-header">
           <div class="chart-header-left">
             <h3>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00E5FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--eco-brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
                 <polyline points="12 6 12 12 16 14"></polyline>
               </svg>
@@ -1457,7 +1467,7 @@
           <div class="gaio-users-header">
             <div class="chart-header-left">
               <h3>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A855F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--eco-brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
                 </svg>
                 <span>Armazenamento Lógico &amp; Objetos</span>
@@ -1512,7 +1522,7 @@
           <div class="gaio-users-header">
             <div class="chart-header-left">
               <h3>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--eco-gold-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
                 </svg>
                 <span>Operações R2 (Modo S3)</span>
@@ -1568,7 +1578,7 @@
       <div class="app-footer-meta">
         <span class="app-footer-ecosystem">Ecossistema Gaio (UEG)</span>
         <span class="app-footer-sep" aria-hidden="true">•</span>
-        <span class="app-footer-version" title="Versão atual da aplicação">Papagaio v1.0.2</span>
+        <span class="app-footer-version" title="Versão atual da aplicação">PAPAGAIO v1.1.0</span>
       </div>
     </div>
   </footer>
