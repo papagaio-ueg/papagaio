@@ -127,6 +127,5 @@ papagaio/
 ├── package.json        # Dependências e scripts do servidor
 ├── context.md          # Arquitetura detalhada e contratos da API
 ├── Checklist.md        # Acompanhamento de fases e entregas
-├── tasks_gaio_integracao.txt # Tasks Kanban da integração prontas para o board do Gaio
 └── README.md           # Documentação principal do projeto
 ```
